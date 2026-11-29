@@ -6766,6 +6766,15 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
             var retard = !fait && p.date < auj
             return e("div", { key: p.id || i, style: { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", padding: "5px 0", borderBottom: "1px solid #f2f1ee" } },
               e("span", { style: { fontSize: "12px", width: "104px", flexShrink: 0, color: "#374151" } }, (aud ? "📋 Audit" : ctrl ? "🔍 Contrôle" : rap ? "📊 Rapport" : "🔧 Interv.") + (fait ? " ✅" : (retard ? " ⚠️" : ""))),
+              // Pointer le passage fait / pas fait depuis la liste (même action que le
+              // point de la frise). Indispensable pour les jalons "rapport" qui n'ont
+              // ni dû/payé ni fiche : sans ce bouton, la ligne n'a rien à renseigner.
+              e("button", {
+                onClick: p.id ? function() { togglePassage(p.id, p.statut) } : null,
+                disabled: !p.id,
+                title: fait ? "Marqué fait · clic pour annuler" : (retard ? "EN RETARD · clic pour marquer fait" : "Marquer ce passage comme fait"),
+                style: { fontSize: "11px", padding: "3px 10px", borderRadius: "12px", cursor: p.id ? "pointer" : "not-allowed", fontFamily: "inherit", flexShrink: 0, border: "1px solid " + (fait ? "#0a2e1a" : (retard ? "#991b1b" : "#d1d5db")), backgroundColor: fait ? "#0a2e1a" : "#fff", color: fait ? "#fff" : (retard ? "#991b1b" : "#374151"), fontWeight: "600" }
+              }, fait ? "✓ Fait" : "Marquer fait"),
               e("input", {
                 type: "date", value: p.date || "",
                 onChange: function(ev) { var v = ev.target.value; if (v) savePassagePlanning(p.id, { date: v }) },

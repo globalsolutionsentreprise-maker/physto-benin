@@ -1,16 +1,16 @@
-# Graph Report - gse-site  (2026-11-19)
+# Graph Report - gse-site  (2026-11-29)
 
 ## Corpus Check
-- 267 files · ~836,251 words
+- 287 files · ~852,209 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 1212 nodes · 1390 edges · 133 communities (90 shown, 43 thin omitted)
+- 1339 nodes · 1504 edges · 148 communities (105 shown, 43 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 3 edges (avg confidence: 0.8)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `aae1c44e`
+- Built from commit: `bfa2c4b3`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -133,7 +133,22 @@
 - [[_COMMUNITY_Community 127|Community 127]]
 - [[_COMMUNITY_Community 128|Community 128]]
 - [[_COMMUNITY_Community 131|Community 131]]
+- [[_COMMUNITY_Community 132|Community 132]]
+- [[_COMMUNITY_Community 133|Community 133]]
+- [[_COMMUNITY_Community 134|Community 134]]
+- [[_COMMUNITY_Community 135|Community 135]]
+- [[_COMMUNITY_Community 136|Community 136]]
 - [[_COMMUNITY_Community 137|Community 137]]
+- [[_COMMUNITY_Community 138|Community 138]]
+- [[_COMMUNITY_Community 139|Community 139]]
+- [[_COMMUNITY_Community 140|Community 140]]
+- [[_COMMUNITY_Community 141|Community 141]]
+- [[_COMMUNITY_Community 142|Community 142]]
+- [[_COMMUNITY_Community 143|Community 143]]
+- [[_COMMUNITY_Community 144|Community 144]]
+- [[_COMMUNITY_Community 145|Community 145]]
+- [[_COMMUNITY_Community 146|Community 146]]
+- [[_COMMUNITY_Community 147|Community 147]]
 
 ## God Nodes (most connected - your core abstractions)
 1. `verifyAdmin()` - 17 edges
@@ -162,7 +177,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (133 total, 43 thin omitted)
+## Communities (148 total, 43 thin omitted)
 
 ### Community 0 - "Community 0"
 Cohesion: 0.11
@@ -177,7 +192,7 @@ Cohesion: 0.10
 Nodes (19): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModules, jsx, lib, module (+11 more)
 
 ### Community 3 - "Community 3"
-Cohesion: 0.07
+Cohesion: 0.06
 Nodes (19): generateMetadata(), generateStaticParams(), metadata, Accueil(), Blog(), slugifier(), WA_MSG, CAT_LABEL (+11 more)
 
 ### Community 4 - "Community 4"
@@ -437,8 +452,8 @@ Cohesion: 0.05
 Nodes (56): CAT_LABEL, CATS, EMPTY, STATUT, buildCertificatHtml(), buildRapportIntervHtml(), buildRapportVisiteHtml(), CHIFFRES_DEFAUT (+48 more)
 
 ### Community 109 - "Community 109"
-Cohesion: 0.28
-Nodes (4): mails, __config(), __log, scenario
+Cohesion: 0.27
+Nodes (5): mails, __config(), freshLog(), __log, scenario
 
 ### Community 114 - "Community 114"
 Cohesion: 0.70
@@ -464,12 +479,72 @@ Nodes (3): attPage, genAtt, page
 Cohesion: 0.67
 Nodes (3): GET(), NOT_VALID, serviceDb()
 
+### Community 132 - "Community 132"
+Cohesion: 0.14
+Nodes (13): 1. Synthèse, 2.1 Isolation des données (volet fort), 2.2 Contrôles applicatifs (code), 2. Preuves de production (exécutées en lecture seule), 3. Anomalies, 4. Aptitude à une présentation DHAWA, 5. Opérations nécessitant encore une autorisation, 6. Restrictions respectées (+5 more)
+
+### Community 133 - "Community 133"
+Cohesion: 0.18
+Nodes (10): 1. Schéma réel et relations (établi par lecture du dépôt, à reconfirmer par le bloc 0 du SQL propriétaire), 2. Prérequis (données de test), 3. Obtenir les jetons (JWT) des deux comptes, 4. Distinguer authentification et autorisation (indispensable), 5. Tests REST (RLS) - lecture directe par identifiant, 6. Tests des routes API (autorisation serveur), 7. Test Storage (accès direct au fichier), 8. Grille de consignation (à remplir) (+2 more)
+
+### Community 134 - "Community 134"
+Cohesion: 0.18
+Nodes (10): 1. Synthèse exécutive, 2. Correction n°1 - Analyser la logique des policies, pas leurs noms, 3. Correction n°2 - Schéma réel vérifié avant le protocole A/B, 4. Correction n°3 - Exposition de `service_role` (recherche exhaustive), 5. Correction n°4 - Protocole A/B probant, 6. Matrice finale de preuve, 7. Synthèse destinée à la direction GSE, 8. Verdict (+2 more)
+
+### Community 135 - "Community 135"
+Cohesion: 0.20
+Nodes (9): 1. Synthèse, 2. Résultats de vérification, 3. Fichiers du déploiement (exacts), 4. Procédures, 5. Vérifications post-déploiement (rappel), 6. Autorisations encore nécessaires (les seules), 7. Aptitude DHAWA, 8. Restrictions respectées (+1 more)
+
+### Community 136 - "Community 136"
+Cohesion: 0.25
+Nodes (7): 1. Suites de tests (EXÉCUTÉ), 2. Build de production (EXÉCUTÉ), 3. Lint, 4. Non-régression des comptes clients existants (raisonnement + preuve), 5. Production (déjà déployé, non impacté par ce déploiement), Conclusion, Non-régression - avant déploiement de l'authentification
+
 ### Community 137 - "Community 137"
 Cohesion: 0.50
 Nodes (3): Contexte GSE à connaître (vérifie toujours vs les fichiers réels), Format de sortie (concis, pas un pavé), Procédure
 
+### Community 138 - "Community 138"
+Cohesion: 0.25
+Nodes (7): Notes, Procédure de déploiement - durcissement de l'authentification, Étape 0 - PRÉREQUIS BLOQUANTS (à faire AVANT le déploiement), Étape 1 - Committer UNIQUEMENT les fichiers d'authentification, Étape 2 - Valider le build sur l'état commité (recommandé), Étape 3 - Déployer, Étape 4 - Vérifications post-déploiement
+
+### Community 139 - "Community 139"
+Cohesion: 0.25
+Nodes (7): Ce que le rollback NE touche PAS, Ce que le rollback restaure, Critère de décision, Option 1 (RECOMMANDÉE, la plus rapide) - Rollback instantané Vercel, Option 2 - Revert git (revient proprement dans l'historique), Point d'attention, Procédure de rollback - déploiement authentification
+
+### Community 140 - "Community 140"
+Cohesion: 0.25
+Nodes (7): Ce que ces preuves permettront de trancher, Checklist propriétaire Supabase - preuves RLS production GSE, Étape 1 - Ouvrir le bon projet, Étape 2 - Exécuter le fichier SQL de contrôle, Étape 3 - Points à confirmer visuellement (résultats attendus), Étape 4 - (Optionnel mais recommandé) Test d'isolation A/B, Étape 5 - Transmettre pour contre-analyse
+
+### Community 141 - "Community 141"
+Cohesion: 0.25
+Nodes (7): A. Activation RLS (catalogue production), B. Policies réellement actives (catalogue production), C. Privilèges SQL (catalogue production), D. Historique des migrations de durcissement, E. Storage, Résultats de production - contrôles RLS exécutés (espace client GSE), Verdict (sur preuves de production)
+
+### Community 142 - "Community 142"
+Cohesion: 0.25
+Nodes (7): Anomalie constatée, Audit du bucket Storage `realisations`, Chemin d'upload légitime (vérifié dans le code), Contexte, Correction proposée, Faisabilité d'une correction par `is_admin()` (vérifiée, pas supposée), Policies actuelles (storage.objects, bucket realisations)
+
+### Community 143 - "Community 143"
+Cohesion: 0.29
+Nodes (6): Environnement de test, Interprétation, Portée et limites, Résultats, Technique (non destructive), Test d'isolation interclients A/B - résultats réels (production)
+
+### Community 144 - "Community 144"
+Cohesion: 0.33
+Nodes (5): 1. Vercel - variable d'environnement, 2. Supabase - URL Configuration (Authentication), 3. Supabase - Email (OTP / recovery), 4. Résumé des actions de configuration (hors code), Configuration Supabase et Vercel - prérequis au déploiement
+
+### Community 145 - "Community 145"
+Cohesion: 0.33
+Nodes (5): Audit du code - parcours d'authentification sécurisé (Missions 7/7bis/7ter), Fichiers concernés, Isolation et autorisation (confirmées Missions 8/9, non re-auditées ici), Réserves mineures (non bloquantes, aucune correction appliquée), Vérifications (checklist A)
+
+### Community 146 - "Community 146"
+Cohesion: 0.33
+Nodes (5): Partie 1 - Isolation A/B (EXÉCUTÉ, production, lecture seule), Partie 2 - Vérifications faites pour le correctif `realisations` (EXÉCUTÉ, lecture seule), Partie 3 - Plan de test du correctif (À EXÉCUTER lors de l'application autorisée), Partie 4 - Vérification fonctionnelle de l'espace client (EXÉCUTÉ), Tests et résultats - Mission 9
+
+### Community 147 - "Community 147"
+Cohesion: 0.40
+Nodes (4): 1. Automatisé (EXÉCUTÉ, vert), 2. Parcours à tester en recette (À FAIRE après déploiement, comptes fictifs), 3. Vérifications déjà faites en production (Mission 9, lecture seule), Tests fonctionnels - parcours d'authentification
+
 ## Knowledge Gaps
-- **615 isolated node(s):** `allow`, `deny`, `ask`, `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, `plansDirectory` (+610 more)
+- **707 isolated node(s):** `allow`, `deny`, `ask`, `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, `plansDirectory` (+702 more)
   These have ≤1 connection - possible missing edges or undocumented components.
 - **43 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -477,11 +552,11 @@ Nodes (3): Contexte GSE à connaître (vérifie toujours vs les fichiers réels)
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `C` connect `Community 3` to `Community 108`?**
-  _High betweenness centrality (0.015) - this node is a cross-community bridge._
+  _High betweenness centrality (0.014) - this node is a cross-community bridge._
 - **Why does `SectionRecrutement()` connect `Community 100` to `Community 108`?**
-  _High betweenness centrality (0.010) - this node is a cross-community bridge._
+  _High betweenness centrality (0.009) - this node is a cross-community bridge._
 - **What connects `allow`, `deny`, `ask` to the rest of the system?**
-  _615 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _707 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Community 0` be split into smaller, more focused modules?**
   _Cohesion score 0.1111111111111111 - nodes in this community are weakly interconnected._
 - **Should `Community 1` be split into smaller, more focused modules?**
@@ -489,4 +564,4 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `Community 2` be split into smaller, more focused modules?**
   _Cohesion score 0.1 - nodes in this community are weakly interconnected._
 - **Should `Community 3` be split into smaller, more focused modules?**
-  _Cohesion score 0.06504065040650407 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06236786469344609 - nodes in this community are weakly interconnected._

@@ -15,8 +15,8 @@
     "semantic_hash": ""
   },
   "app/admin/page.js": {
-    "mtime": 1795044106.670569,
-    "ast_hash": "b958292b754d15bda43dca0a3221cf47",
+    "mtime": 1795987786.651886,
+    "ast_hash": "717ac7203cc1e0077a966c455d14375f",
     "semantic_hash": ""
   },
   "app/api/admin-auth/route.js": {
@@ -35,13 +35,13 @@
     "semantic_hash": ""
   },
   "app/api/create-client/route.js": {
-    "mtime": 1794258917.753019,
-    "ast_hash": "532977ae99a39f3f2149360bf77f17f6",
+    "mtime": 1795106981.9205868,
+    "ast_hash": "99fae39a6b884ba5301bf001009f9662",
     "semantic_hash": ""
   },
   "app/api/crm-data/route.js": {
-    "mtime": 1795042506.1910448,
-    "ast_hash": "f37ad814b545f4c3c0b4f03a29dd0b4d",
+    "mtime": 1795541852.428182,
+    "ast_hash": "651e33f02a090b65dbc81dc3a68a4a76",
     "semantic_hash": ""
   },
   "app/api/generate-article/route.js": {
@@ -115,33 +115,33 @@
     "semantic_hash": ""
   },
   "app/contact/ContactForm.js": {
-    "mtime": 1795040409.7018402,
-    "ast_hash": "ff7edb319bd64b3715a53b17b7f5c4b0",
+    "mtime": 1795541817.8789597,
+    "ast_hash": "aeac921b8814d0fd83d833bfcf917d0e",
     "semantic_hash": ""
   },
   "app/contact/page.tsx": {
-    "mtime": 1793194048.391587,
-    "ast_hash": "dc3ce3bc7521cb87f70a901d6ba73b7b",
+    "mtime": 1795541820.6793604,
+    "ast_hash": "91a6cb12590f0b351c036ba2b2f88323",
     "semantic_hash": ""
   },
   "app/espace-client/attestations/[id]/page.tsx": {
-    "mtime": 1792589549.2935474,
-    "ast_hash": "36c006b980135590a7918fc7f6763754",
+    "mtime": 1795093354.9801674,
+    "ast_hash": "86a0c8148a59025f33e8ba0bb358650a",
     "semantic_hash": ""
   },
   "app/espace-client/dashboard/page.tsx": {
-    "mtime": 1794351026.7077756,
-    "ast_hash": "611a3802276b2962c23bcc3c50d377b8",
+    "mtime": 1795093310.2288215,
+    "ast_hash": "dbaaa759e4ae58ee346b9bd31e9ef222",
     "semantic_hash": ""
   },
   "app/espace-client/devis/[id]/page.tsx": {
-    "mtime": 1794101727.7965796,
-    "ast_hash": "f211e9117a79278f8898d939a6c7e4d2",
+    "mtime": 1795093325.0236666,
+    "ast_hash": "b6f06583bc4d5e07c3d40ea97289a931",
     "semantic_hash": ""
   },
   "app/espace-client/page.tsx": {
-    "mtime": 1791916374.0260057,
-    "ast_hash": "836d78aae02c0694be8baf5a4365206a",
+    "mtime": 1795105816.7378995,
+    "ast_hash": "2e350e5ac644ecf5ba9304cafd7aba2a",
     "semantic_hash": ""
   },
   "app/layout.tsx": {
@@ -170,8 +170,8 @@
     "semantic_hash": ""
   },
   "app/page.tsx": {
-    "mtime": 1793194484.9414413,
-    "ast_hash": "627f86e4ee142774b63b14e684554289",
+    "mtime": 1795541812.5213962,
+    "ast_hash": "72e37057f3d1d290afcd15e6318781c6",
     "semantic_hash": ""
   },
   "app/qui-sommes-nous/page.tsx": {
@@ -570,8 +570,8 @@
     "semantic_hash": ""
   },
   "tasks/lessons.md": {
-    "mtime": 1795043328.115873,
-    "ast_hash": "26e0b7088198abe1b3904b1a63254666",
+    "mtime": 1795521284.121487,
+    "ast_hash": "d8368bf340e3f3b6104496346da5dafe",
     "semantic_hash": ""
   },
   "tasks/plan-crm-unification.md": {
@@ -1055,8 +1055,8 @@
     "semantic_hash": ""
   },
   "app/components/SiteHeader.tsx": {
-    "mtime": 1792589960.418406,
-    "ast_hash": "f06edc1b9cdd99de24e0e57c86075585",
+    "mtime": 1795541826.9614756,
+    "ast_hash": "e139daf0f5bce009ba3bd6af54ecee28",
     "semantic_hash": ""
   },
   "app/fiche/layout.tsx": {
@@ -1270,12 +1270,12 @@
     "semantic_hash": ""
   },
   "app/api/_secure-routes-test/admin-documents.mjs": {
-    "mtime": 1795044192.4139524,
+    "mtime": 1795114116.9309225,
     "ast_hash": "9299369a596413efebac94c9520e4c34",
     "semantic_hash": ""
   },
   "app/api/_secure-routes-test/client-documents.mjs": {
-    "mtime": 1795044192.600298,
+    "mtime": 1795114117.1181242,
     "ast_hash": "5c5a2563876de927784635aacb5d7cbc",
     "semantic_hash": ""
   },
@@ -1355,13 +1355,13 @@
     "semantic_hash": ""
   },
   "app/api/create-client/_create-client-test/route.test.mjs": {
-    "mtime": 1794005373.5917072,
-    "ast_hash": "5cc29b9e7a980e86b8b439e8b1a2c435",
+    "mtime": 1795107073.920678,
+    "ast_hash": "e708b615d9f5af8a6f39403a286f5a37",
     "semantic_hash": ""
   },
   "app/api/create-client/_create-client-test/supabase-mock.mjs": {
-    "mtime": 1793998758.9731252,
-    "ast_hash": "9757dcfc077d871d1562443d42a90de5",
+    "mtime": 1795107047.0691657,
+    "ast_hash": "8e3a469b37463b23bc8298e805eca749",
     "semantic_hash": ""
   },
   "app/api/create-client/_create-client-test/verify-admin-mock.mjs": {
@@ -1522,6 +1522,106 @@
   "lib/depenses-affaire.test.mjs": {
     "mtime": 1795042495.1682854,
     "ast_hash": "6fb01097029bf3c4d3c453b48f87a0ae",
+    "semantic_hash": ""
+  },
+  "app/espace-client/reset-password/page.tsx": {
+    "mtime": 1795093545.5027232,
+    "ast_hash": "18a657731d5aa05291c530e1c784c8d1",
+    "semantic_hash": ""
+  },
+  "supabase/migrations/20261124000000_remise_bienvenue_5pct.sql": {
+    "mtime": 1795541847.5681834,
+    "ast_hash": "df79f5cdac155fd8cb848e23d890f7e4",
+    "semantic_hash": ""
+  },
+  "tasks/mission-8-quinquies/MISSION_8_QUINQUIES_SQL_PROPRIETAIRE.sql": {
+    "mtime": 1795112319.1148458,
+    "ast_hash": "4c8bdc3f4755abd04693aa1b40fa6d49",
+    "semantic_hash": ""
+  },
+  "tasks/mission-9-securite-finalisation/3_CORRECTIF_REALISATIONS.sql": {
+    "mtime": 1795113745.2103856,
+    "ast_hash": "406efa2690d4bce16f122dbf2c9888f8",
+    "semantic_hash": ""
+  },
+  "tasks/mission-9-securite-finalisation/5_ROLLBACK_REALISATIONS.sql": {
+    "mtime": 1795113754.389974,
+    "ast_hash": "eaf586b8678c0b765519cddd1baa981f",
+    "semantic_hash": ""
+  },
+  "tasks/mission-10-authentification-finalisation/CONFIGURATION_SUPABASE_VERCEL.md": {
+    "mtime": 1795114728.414733,
+    "ast_hash": "79ab82332ec91a230da805aa3302aff3",
+    "semantic_hash": ""
+  },
+  "tasks/mission-10-authentification-finalisation/NON_REGRESSION.md": {
+    "mtime": 1795114242.8493366,
+    "ast_hash": "8fc7cd777265ff65da09ab7ef7ac7ec2",
+    "semantic_hash": ""
+  },
+  "tasks/mission-10-authentification-finalisation/PROCEDURE_DEPLOIEMENT.md": {
+    "mtime": 1795114711.4708254,
+    "ast_hash": "fd07e29e4077f0a9aac8c33460038531",
+    "semantic_hash": ""
+  },
+  "tasks/mission-10-authentification-finalisation/PROCEDURE_ROLLBACK.md": {
+    "mtime": 1795114297.1573136,
+    "ast_hash": "0852af3530dec3311e0bf13c06b75a9e",
+    "semantic_hash": ""
+  },
+  "tasks/mission-10-authentification-finalisation/RAPPORT_AUDIT_CODE.md": {
+    "mtime": 1795114186.776678,
+    "ast_hash": "9bef8f9c949f9e651ab7863830910c24",
+    "semantic_hash": ""
+  },
+  "tasks/mission-10-authentification-finalisation/RAPPORT_FINAL.md": {
+    "mtime": 1795114323.9303424,
+    "ast_hash": "87ab8b31c2d1cd452737d2e73759b05d",
+    "semantic_hash": ""
+  },
+  "tasks/mission-10-authentification-finalisation/TESTS_FONCTIONNELS.md": {
+    "mtime": 1795114225.644257,
+    "ast_hash": "472129ac4b043fd1d80e9667dbc602ba",
+    "semantic_hash": ""
+  },
+  "tasks/mission-8-quinquies/MISSION_8_QUINQUIES_CHECKLIST_PROPRIETAIRE.md": {
+    "mtime": 1795112401.9203787,
+    "ast_hash": "afea776c4cb2e5bea6370f6bcd1d0daf",
+    "semantic_hash": ""
+  },
+  "tasks/mission-8-quinquies/MISSION_8_QUINQUIES_PROTOCOLE_AB.md": {
+    "mtime": 1795112376.734846,
+    "ast_hash": "c28b3c1691ca8dcd3b2418de179f4b97",
+    "semantic_hash": ""
+  },
+  "tasks/mission-8-quinquies/MISSION_8_QUINQUIES_RAPPORT_FINAL.md": {
+    "mtime": 1795112490.9984667,
+    "ast_hash": "294abcbeffa15eb1b4e3d3e3b30bf329",
+    "semantic_hash": ""
+  },
+  "tasks/mission-8-quinquies/MISSION_8_QUINQUIES_RESULTATS_PRODUCTION.md": {
+    "mtime": 1795113148.4751375,
+    "ast_hash": "3af99efc7b6ebd4668947d22467a71a8",
+    "semantic_hash": ""
+  },
+  "tasks/mission-9-securite-finalisation/1_TESTS_AB_ISOLATION.md": {
+    "mtime": 1795113706.7117312,
+    "ast_hash": "2fdc18ee204999d1eb83b5857ace20e2",
+    "semantic_hash": ""
+  },
+  "tasks/mission-9-securite-finalisation/2_AUDIT_REALISATIONS.md": {
+    "mtime": 1795113730.1568558,
+    "ast_hash": "57794f3659643eec20f395cb4c8f3d05",
+    "semantic_hash": ""
+  },
+  "tasks/mission-9-securite-finalisation/4_TESTS_RESULTATS.md": {
+    "mtime": 1795113780.585256,
+    "ast_hash": "b0c3390a73c8e8e07f0f6061c66c86e8",
+    "semantic_hash": ""
+  },
+  "tasks/mission-9-securite-finalisation/6_RAPPORT_FINAL_SECURITE.md": {
+    "mtime": 1795113822.0613236,
+    "ast_hash": "b8721aeef279a343f3194196ef1890cc",
     "semantic_hash": ""
   }
 }
