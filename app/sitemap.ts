@@ -1,6 +1,9 @@
 import type { MetadataRoute } from "next"
 import { createClient } from "@supabase/supabase-js"
 import { NUISIBLE_SLUGS } from "./nuisibles/data"
+import SECTORS_JSON from "./secteurs/sectors.json"
+
+const SECTEUR_SLUGS = Object.keys(SECTORS_JSON as Record<string, unknown>)
 
 const BASE = "https://www.phyto-benin.com"
 
@@ -50,6 +53,9 @@ const pagesStatiques: MetadataRoute.Sitemap = [
   // Hub Nuisibles (une page par cible, SEO)
   { url: `${BASE}/nuisibles`, changeFrequency: "monthly", priority: 0.8 },
   ...NUISIBLE_SLUGS.map((slug) => ({ url: `${BASE}/nuisibles/${slug}`, changeFrequency: "monthly" as const, priority: 0.7 })),
+  // Pages par secteur (hôtellerie, restauration, entrepôts, commerces) SEO
+  { url: `${BASE}/secteurs`, changeFrequency: "monthly", priority: 0.8 },
+  ...SECTEUR_SLUGS.map((slug) => ({ url: `${BASE}/secteurs/${slug}`, changeFrequency: "monthly" as const, priority: 0.8 })),
 ]
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

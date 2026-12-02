@@ -1,0 +1,539 @@
+{
+ "restauration": {
+  "title": "Livret Prevention Nuisibles - Restauration - Phyto Benin by GSE",
+  "secteur": "Restauration & CHR",
+  "h1": "Les nuisibles dans votre restaurant :<br>les repérer, les prévenir, protéger vos clients et votre réputation",
+  "lead": "En restauration, un seul nuisible aperçu en salle ou en cuisine peut ruiner des années de réputation et déclencher une fermeture administrative. Ce livret, conçu par <strong>Phyto Bénin by GSE</strong>, vous aide à identifier les 4 risques majeurs et à appliquer les bons réflexes avant qu’ils ne deviennent un problème.",
+  "grid": [
+   "Cafards / blattes",
+   "Rongeurs",
+   "Mouches & moucherons",
+   "Fourmis & mites"
+  ],
+  "note": "À garder en cuisine et à la plonge, à parcourir avec vos équipes.",
+  "fiches": [
+   {
+    "nom": "Cafards / blattes",
+    "cls": "r-crit",
+    "risque": "CRITIQUE",
+    "intro": "Reines des cuisines et des zones humides. Actives la nuit, elles contaminent les aliments et trahissent un défaut d’hygiène aux yeux d’un client ou d’un inspecteur.",
+    "dtitre": "Pourquoi c’est un danger pour votre restaurant",
+    "danger": [
+     "Contamination des aliments et des surfaces de préparation (salmonelle, E. coli)",
+     "Un cafard vu en salle ou au buffet, réputation ruinée en une photo",
+     "Motif de sanction, voire de fermeture, lors d’un contrôle d’hygiène",
+     "Prolifération très rapide : une femelle égale des centaines de descendants"
+    ],
+    "reperer": [
+     "Déjections ressemblant à des grains de café ou de poivre moulu",
+     "Odeur désagréable et persistante dans la cuisine",
+     "Individus qui fuient la lumière quand on allume la nuit",
+     "Othèques (capsules d’œufs) brunes dans les recoins et derrière les équipements",
+     "Présence derrière le frigo, le four, sous l’évier, dans les gaines"
+    ],
+    "mesures": [
+     "Nettoyer chaque soir : aucune miette, aucune graisse ne doit rester",
+     "Stocker tous les aliments en contenants hermétiques",
+     "Vider et laver les poubelles quotidiennement, couvercle fermé",
+     "Boucher fissures, siphons et passages de tuyaux",
+     "Réduire l’humidité : réparer les fuites, essuyer les points d’eau"
+    ]
+   },
+   {
+    "nom": "Rongeurs (rats & souris)",
+    "cls": "r-high",
+    "risque": "ÉLEVÉ",
+    "intro": "Ils s’installent dans les réserves, la cuisine et les faux plafonds. Dégâts matériels, risque sanitaire et d’incendie (câbles rongés).",
+    "dtitre": "Pourquoi c’est un danger pour votre restaurant",
+    "danger": [
+     "Contamination des stocks par l’urine et les crottes (leptospirose, salmonellose)",
+     "Câbles électriques rongés, pannes et risque d’incendie",
+     "Marchandises et emballages détruits, pertes sèches",
+     "Un rat aperçu par un client en salle est un point de non-retour"
+    ],
+    "reperer": [
+     "Crottes noires en grains le long des murs et dans les réserves",
+     "Traces grasses sombres le long des plinthes et des passages",
+     "Emballages, sacs de riz ou de farine, câbles rongés",
+     "Bruits de grattement dans les plafonds ou cloisons la nuit",
+     "Odeur d’urine caractéristique dans un local fermé"
+    ],
+    "mesures": [
+     "Stocker les denrées en hauteur, sur étagères, jamais à même le sol",
+     "Boucher tout trou supérieur à 6 mm (un rat passe par une ouverture de pièce de monnaie)",
+     "Garder portes de réserve et accès de livraison fermés",
+     "Éliminer eau stagnante et restes alimentaires",
+     "Ne pas poser de poison soi-même près des aliments : confier à un pro (postes sécurisés)"
+    ]
+   },
+   {
+    "nom": "Mouches & moucherons",
+    "cls": "r-high",
+    "risque": "ÉLEVÉ",
+    "intro": "Attirés par les déchets et les denrées, ils se posent sur les plats et les surfaces en transportant des germes d’un point à l’autre de la cuisine.",
+    "dtitre": "Pourquoi c’est un danger pour votre restaurant",
+    "danger": [
+     "Transport de bactéries des poubelles vers les plats et plans de travail",
+     "Des mouches en salle ou au buffet font fuir le client immédiatement",
+     "Signe visible de mauvaise gestion des déchets lors d’un contrôle",
+     "Moucherons des drains et des fruits : prolifération rapide en saison chaude"
+    ],
+    "reperer": [
+     "Mouches concentrées près des poubelles et de la plonge",
+     "Petits moucherons autour des fruits mûrs et des siphons",
+     "Points noirs (déjections) sur murs clairs, luminaires et vitres",
+     "Larves (asticots) dans les poubelles mal fermées"
+    ],
+    "mesures": [
+     "Sortir et fermer les poubelles plusieurs fois par service",
+     "Nettoyer et désinfecter les siphons et bondes régulièrement",
+     "Moustiquaires aux fenêtres, bandes ou rideaux d’air aux accès cuisine",
+     "Ne pas laisser fruits et restes à l’air libre",
+     "Pièges à insectes volants (UV) en zone de préparation, posés par un pro"
+    ]
+   },
+   {
+    "nom": "Fourmis & mites alimentaires",
+    "cls": "r-mod",
+    "risque": "MODÉRÉ",
+    "intro": "Discrètes mais tenaces, elles colonisent les denrées sèches (farine, riz, sucre, épices) et les placards, rendant des lots entiers impropres à la consommation.",
+    "dtitre": "Pourquoi c’est un danger pour votre restaurant",
+    "danger": [
+     "Denrées sèches contaminées (farine, riz, pâtes, épices), à jeter",
+     "Fourmis en file sur les plans de travail, image de négligence",
+     "Toiles, cocons et larves de mites retrouvés dans les paquets ouverts",
+     "Attirent d’autres nuisibles en se nourrissant des stocks sucrés"
+    ],
+    "reperer": [
+     "Files de fourmis vers une source de sucre ou d’eau",
+     "Petits papillons beiges volant autour des placards à provisions",
+     "Amas soyeux (toiles) et grumeaux dans la farine ou les céréales",
+     "Trous minuscules dans les emballages carton et plastique fin"
+    ],
+    "mesures": [
+     "Stocker farine, riz et sucre en bocaux hermétiques",
+     "Vérifier les dates et l’état des paquets à la réception",
+     "Nettoyer les étagères de réserve et éliminer les miettes",
+     "Essuyer immédiatement traces de sucre et de liquides sucrés",
+     "Jeter tout lot infesté et traiter la réserve avec un professionnel"
+    ]
+   }
+  ],
+  "cta": "Les bons réflexes de ce livret limitent les risques, mais ils ne remplacent pas un traitement professionnel. En restauration, un nuisible installé se traite avec des produits homologués sécurisés en zone alimentaire, un diagnostic précis et un suivi, c’est notre métier.",
+  "offer_t": "Audit anti-nuisibles gratuit de votre établissement",
+  "offer_s": "Un expert Phyto Bénin by GSE visite votre restaurant, identifie les points de risque et vous remet un plan de prévention, sans engagement.",
+  "order": 2,
+  "metaTitle": "Désinsectisation & dératisation restaurant au Bénin | Phyto Bénin",
+  "metaDesc": "Lutte anti-nuisibles pour restaurants et CHR au Bénin : cafards, rongeurs, mouches, fourmis. Conforme HACCP, audit gratuit, certificat d'hygiène. Protégez votre réputation et vos clients.",
+  "mots": "désinsectisation restaurant Bénin, dératisation restaurant Cotonou, cafards restaurant, cancrelat cuisine, nuisibles restaurant HACCP, hygiène restaurant Bénin",
+  "services": [
+   "desinsectisation-cotonou",
+   "deratisation-benin",
+   "desinfection-locaux"
+  ],
+  "slug": "restauration"
+ },
+ "entrepots": {
+  "title": "Livret Prevention Nuisibles - Entrepots - Phyto Benin by GSE",
+  "secteur": "Entrepôts & Logistique",
+  "h1": "Les nuisibles dans votre entrepôt :<br>protéger vos stocks, vos lots et vos livraisons",
+  "lead": "En entrepôt, les nuisibles s’attaquent directement à votre valeur : marchandises rongées, lots contaminés, commandes refusées à la livraison. Ce livret, conçu par <strong>Phyto Bénin by GSE</strong>, vous aide à identifier les 4 risques majeurs et à appliquer les bons réflexes avant qu’ils ne deviennent un problème.",
+  "grid": [
+   "Rongeurs",
+   "Insectes des stocks",
+   "Cafards / blattes",
+   "Oiseaux (pigeons)"
+  ],
+  "note": "À garder au bureau de quai et en zone de stockage, à parcourir avec vos équipes.",
+  "fiches": [
+   {
+    "nom": "Rongeurs (rats & souris)",
+    "cls": "r-crit",
+    "risque": "CRITIQUE",
+    "intro": "Premier ennemi de l’entrepôt. Ils rongent emballages et marchandises, souillent les stocks et s’attaquent aux installations électriques.",
+    "dtitre": "Pourquoi c’est un danger pour votre entrepôt",
+    "danger": [
+     "Stocks souillés par l’urine et les crottes, lots déclassés ou détruits",
+     "Emballages, sacs et palettes rongés, marchandise invendable",
+     "Câbles électriques rongés, pannes et risque d’incendie",
+     "Un lot contaminé découvert par un client peut coûter le contrat"
+    ],
+    "reperer": [
+     "Crottes noires en grains le long des murs et sous les palettes",
+     "Emballages, sacs de riz, farine ou céréales éventés et rongés",
+     "Traces grasses sombres le long des plinthes et des passages",
+     "Terriers ou nids dans les zones peu fréquentées et les palettes stockées",
+     "Bruits de grattement dans les cloisons et faux plafonds la nuit"
+    ],
+    "mesures": [
+     "Stocker sur palettes et rayonnages, jamais à même le sol ni contre les murs",
+     "Laisser un couloir de visite dégagé le long des murs (inspection facile)",
+     "Boucher tout trou supérieur à 6 mm, soigner bas de portes et quais",
+     "Garder portes de quai fermées hors chargement",
+     "Faire poser des postes d’appâtage sécurisés en périphérie par un pro"
+    ]
+   },
+   {
+    "nom": "Insectes des denrées stockées",
+    "cls": "r-high",
+    "risque": "ÉLEVÉ",
+    "intro": "Charançons, triboliums, mites : ils se développent à l’intérieur même des sacs et cartons et contaminent des lots entiers sans signe extérieur immédiat.",
+    "dtitre": "Pourquoi c’est un danger pour votre entrepôt",
+    "danger": [
+     "Denrées sèches (céréales, farine, légumineuses) rendues impropres",
+     "Contamination de lot à lot par simple contact de palettes",
+     "Refus et retours de marchandise à la livraison, litiges clients",
+     "Perte de poids et de qualité des stocks conservés longtemps"
+    ],
+    "reperer": [
+     "Petits insectes bruns ou noirs à la surface des sacs et dans les plis",
+     "Poudre fine (farine de ronge) sous les sacs et sur les palettes",
+     "Papillons beiges (mites) volant autour des stocks secs",
+     "Amas soyeux, cocons et grumeaux dans les céréales et farines",
+     "Grains percés, troués ou agglomérés"
+    ],
+    "mesures": [
+     "Appliquer le premier entré, premier sorti, ne pas laisser dormir un lot",
+     "Contrôler l’état et l’odeur des lots à la réception avant stockage",
+     "Isoler immédiatement tout sac suspect loin des stocks sains",
+     "Nettoyer sols et rayonnages entre deux lots, aspirer les résidus",
+     "Maîtriser température et humidité, aérer les zones de stockage"
+    ]
+   },
+   {
+    "nom": "Cafards / blattes",
+    "cls": "r-high",
+    "risque": "ÉLEVÉ",
+    "intro": "Ils colonisent les zones humides et chaudes de l’entrepôt (locaux techniques, sanitaires, cartons) et voyagent d’un lot à l’autre dans les livraisons.",
+    "dtitre": "Pourquoi c’est un danger pour votre entrepôt",
+    "danger": [
+     "Souillure des marchandises et des emballages stockés",
+     "Transfert d’un entrepôt à un client via les cartons expédiés",
+     "Prolifération très rapide dans les recoins chauds et humides",
+     "Image déplorable si un client inspecte le stock avant achat"
+    ],
+    "reperer": [
+     "Déjections en grains de poivre dans les coins et sous les palettes",
+     "Othèques (capsules d’œufs) brunes collées dans les cartons",
+     "Individus fuyant la lumière quand on allume un local",
+     "Odeur persistante dans les locaux techniques et sanitaires"
+    ],
+    "mesures": [
+     "Éliminer cartons vides et déchets qui servent d’abris",
+     "Réduire l’humidité, réparer fuites et points d’eau",
+     "Boucher fissures, gaines et passages de tuyaux",
+     "Inspecter les livraisons entrantes avant de les ranger",
+     "Traiter les foyers avec des gels et produits homologués par un pro"
+    ]
+   },
+   {
+    "nom": "Oiseaux (pigeons & volants)",
+    "cls": "r-mod",
+    "risque": "MODÉRÉ",
+    "intro": "Attirés par les quais ouverts et les charpentes, ils nichent en hauteur et souillent marchandises, sols et installations de leurs fientes.",
+    "dtitre": "Pourquoi c’est un danger pour votre entrepôt",
+    "danger": [
+     "Fientes acides sur stocks, sols et structures (corrosion, glissades)",
+     "Risque sanitaire pour le personnel (germes transportés par les fientes)",
+     "Nids qui bouchent gouttières et aérations",
+     "Marchandise souillée refusée en bout de chaîne"
+    ],
+    "reperer": [
+     "Fientes accumulées sous les charpentes et les éclairages",
+     "Plumes et débris de nid en hauteur",
+     "Oiseaux entrant et sortant par les quais et ouvertures",
+     "Roucoulements et battements d’ailes dans la charpente"
+    ],
+    "mesures": [
+     "Fermer quais et ouvertures hors activité, poser lanières ou filets",
+     "Ne pas laisser de restes alimentaires sur les quais",
+     "Nettoyer et désinfecter les zones souillées (avec protection)",
+     "Faire poser des dispositifs anti-perchage (pics, filets) par un pro",
+     "Supprimer points d’eau et nids accessibles en hauteur"
+    ]
+   }
+  ],
+  "cta": "Les bons réflexes de ce livret limitent les risques, mais ils ne remplacent pas un traitement professionnel. En entrepôt, protéger durablement des stocks demande un plan de lutte, des postes sécurisés et un suivi documenté, c’est notre métier.",
+  "offer_t": "Audit anti-nuisibles gratuit de votre entrepôt",
+  "offer_s": "Un expert Phyto Bénin by GSE visite votre entrepôt, identifie les points de risque et vous remet un plan de prévention, sans engagement.",
+  "order": 3,
+  "metaTitle": "Dératisation entrepôt & logistique au Bénin | Phyto Bénin",
+  "metaDesc": "Lutte anti-nuisibles pour entrepôts et sites logistiques au Bénin : rongeurs, insectes des stocks, cafards, oiseaux. Protégez vos stocks et vos lots. Audit gratuit, suivi régulier.",
+  "mots": "dératisation entrepôt Bénin, nuisibles entrepôt Cotonou, insectes des stocks, rongeurs logistique, protection stocks Bénin",
+  "services": [
+   "deratisation-benin",
+   "desinsectisation-cotonou",
+   "anti-termites-benin"
+  ],
+  "slug": "entrepots"
+ },
+ "commerces": {
+  "title": "Livret Prevention Nuisibles - Commerces - Phyto Benin by GSE",
+  "secteur": "Commerce & Boutiques",
+  "h1": "Les nuisibles dans votre commerce :<br>préserver vos produits, votre image et vos clients",
+  "lead": "Dans un commerce, un nuisible aperçu par un client ou un produit abîmé en rayon suffit à faire fuir la clientèle et à entacher votre image. Ce livret, conçu par <strong>Phyto Bénin by GSE</strong>, vous aide à identifier les 4 risques majeurs et à appliquer les bons réflexes avant qu’ils ne deviennent un problème.",
+  "grid": [
+   "Rongeurs",
+   "Cafards / blattes",
+   "Mites (denrées & textiles)",
+   "Fourmis & mouches"
+  ],
+  "note": "À garder en réserve et à la caisse, à parcourir avec vos équipes.",
+  "fiches": [
+   {
+    "nom": "Rongeurs (rats & souris)",
+    "cls": "r-crit",
+    "risque": "CRITIQUE",
+    "intro": "Ils s’installent dans les réserves et sous les rayons, rongent les produits et les emballages et se montrent parfois en pleine surface de vente.",
+    "dtitre": "Pourquoi c’est un danger pour votre commerce",
+    "danger": [
+     "Produits et emballages rongés, marchandise invendable",
+     "Contamination des denrées par l’urine et les crottes",
+     "Câbles rongés, pannes de froid et risque d’incendie",
+     "Un rat vu en rayon fait fuir la clientèle et circule en avis en ligne"
+    ],
+    "reperer": [
+     "Crottes noires en grains en réserve et sous les gondoles",
+     "Emballages, sachets et cartons rongés",
+     "Traces grasses sombres le long des plinthes",
+     "Bruits de grattement dans les cloisons et faux plafonds la nuit",
+     "Odeur d’urine dans la réserve fermée"
+    ],
+    "mesures": [
+     "Stocker en hauteur sur étagères, jamais à même le sol",
+     "Boucher tout trou supérieur à 6 mm, soigner le bas des portes",
+     "Garder la réserve et la zone de livraison fermées",
+     "Éliminer restes, cartons vides et eau stagnante",
+     "Confier l’appâtage à un pro (postes sécurisés), jamais de poison libre"
+    ]
+   },
+   {
+    "nom": "Cafards / blattes",
+    "cls": "r-high",
+    "risque": "ÉLEVÉ",
+    "intro": "Ils se cachent dans les recoins chauds et humides (réserve, local technique, derrière les meubles frigorifiques) et sortent la nuit en surface de vente.",
+    "dtitre": "Pourquoi c’est un danger pour votre commerce",
+    "danger": [
+     "Souillure des produits et des rayons, retours et pertes",
+     "Un cafard vu en caisse ou en rayon, réputation ruinée en une photo",
+     "Signal d’alerte lors d’un contrôle d’hygiène",
+     "Prolifération très rapide : une femelle égale des centaines de descendants"
+    ],
+    "reperer": [
+     "Déjections en grains de poivre dans les coins et les tiroirs",
+     "Othèques (capsules d’œufs) brunes derrière les équipements",
+     "Individus fuyant la lumière à l’allumage la nuit",
+     "Présence derrière les frigos, sous l’évier, dans les gaines"
+    ],
+    "mesures": [
+     "Nettoyer chaque soir, aucune miette ni résidu sucré",
+     "Stocker les produits ouverts en contenants hermétiques",
+     "Vider les poubelles quotidiennement, couvercle fermé",
+     "Boucher fissures, siphons et passages de tuyaux",
+     "Réduire l’humidité et traiter les foyers avec un pro"
+    ]
+   },
+   {
+    "nom": "Mites (denrées & textiles)",
+    "cls": "r-high",
+    "risque": "ÉLEVÉ",
+    "intro": "Selon votre commerce, les mites s’attaquent aux denrées sèches (farine, riz, céréales) ou aux textiles (laine, coton), rendant les articles invendables.",
+    "dtitre": "Pourquoi c’est un danger pour votre commerce",
+    "danger": [
+     "Denrées sèches contaminées (toiles, larves), à jeter",
+     "Textiles troués et tachés, articles invendables",
+     "Contamination de proche en proche en rayon et en réserve",
+     "Articles rendus par des clients, litiges et perte de confiance"
+    ],
+    "reperer": [
+     "Petits papillons beiges volant autour des rayons et placards",
+     "Amas soyeux et grumeaux dans la farine ou les céréales",
+     "Trous et zones rasées sur les lainages et tissus",
+     "Cocons blanchâtres dans les plis des textiles et recoins d’étagères"
+    ],
+    "mesures": [
+     "Stocker denrées sèches en bocaux hermétiques",
+     "Aérer et inspecter régulièrement les stocks de textiles",
+     "Appliquer une rotation des stocks, ne pas laisser dormir un article",
+     "Nettoyer étagères et tiroirs, aspirer les recoins",
+     "Isoler et traiter tout lot infesté avec un professionnel"
+    ]
+   },
+   {
+    "nom": "Fourmis & mouches",
+    "cls": "r-mod",
+    "risque": "MODÉRÉ",
+    "intro": "Attirées par le sucre, les déchets et l’humidité, elles envahissent les rayons et les abords, gênant clients et personnel.",
+    "dtitre": "Pourquoi c’est un danger pour votre commerce",
+    "danger": [
+     "Files de fourmis sur les produits sucrés et les rayons",
+     "Mouches près des denrées et des poubelles, image de négligence",
+     "Transport de germes des déchets vers les produits exposés",
+     "Gêne directe pour les clients en caisse et en rayon"
+    ],
+    "reperer": [
+     "Files de fourmis vers une source de sucre ou d’eau",
+     "Mouches concentrées près des poubelles et de la réserve",
+     "Points noirs (déjections de mouches) sur murs clairs et vitres",
+     "Moucherons autour des fruits et des bondes d’évacuation"
+    ],
+    "mesures": [
+     "Essuyer immédiatement traces de sucre et liquides renversés",
+     "Fermer et sortir régulièrement les poubelles",
+     "Moustiquaires et bandes aux ouvertures sur l’extérieur",
+     "Ne pas laisser denrées et fruits à l’air libre",
+     "Traiter les abords et les foyers avec un professionnel"
+    ]
+   }
+  ],
+  "cta": "Les bons réflexes de ce livret limitent les risques, mais ils ne remplacent pas un traitement professionnel. Un nuisible installé se traite avec des produits homologués, un diagnostic précis et un suivi, c’est notre métier.",
+  "offer_t": "Audit anti-nuisibles gratuit de votre commerce",
+  "offer_s": "Un expert Phyto Bénin by GSE visite votre commerce, identifie les points de risque et vous remet un plan de prévention, sans engagement.",
+  "order": 4,
+  "metaTitle": "Désinsectisation commerce & boutique au Bénin | Phyto Bénin",
+  "metaDesc": "Lutte anti-nuisibles pour commerces et boutiques au Bénin : rongeurs, cafards, mites, fourmis, mouches. Protégez vos marchandises et votre image. Audit gratuit, certificat d'hygiène.",
+  "mots": "désinsectisation commerce Bénin, dératisation boutique Cotonou, cafards commerce, cancrelat boutique, nuisibles supermarché Bénin",
+  "services": [
+   "deratisation-benin",
+   "desinsectisation-cotonou",
+   "desinfection-locaux"
+  ],
+  "slug": "commerces"
+ },
+ "hotellerie": {
+  "title": "Livret Prevention Nuisibles - Hotellerie - Phyto Benin by GSE",
+  "secteur": "Hôtellerie & Hébergement",
+  "h1": "Les nuisibles dans votre hôtel : les repérer, les prévenir, protéger votre réputation",
+  "lead": "Dans l’hôtellerie, un seul nuisible aperçu par un client peut coûter des dizaines de réservations. Ce livret, conçu par Phyto Bénin by GSE, vous aide à identifier les 4 risques majeurs et à appliquer les bons réflexes avant qu’ils ne deviennent un problème.",
+  "grid": [
+   "Punaises de lit",
+   "Cafards / blattes",
+   "Rongeurs",
+   "Moustiques & mouches"
+  ],
+  "note": "À garder à la réception et en cuisine, à parcourir avec vos équipes.",
+  "fiches": [
+   {
+    "nom": "Punaises de lit",
+    "cls": "",
+    "risque": "CRITIQUE",
+    "intro": "Le cauchemar n°1 de l’hôtellerie : invisibles le jour, elles voyagent dans les bagages des clients et se propagent de chambre en chambre.",
+    "dtitre": "Pourquoi c'est un danger pour votre hôtel",
+    "danger": [
+     "Un seul client piqué → un avis Google / TripAdvisor dévastateur, lu par des centaines de futurs clients",
+     "Propagation rapide : une chambre non traitée en contamine d’autres par les gaines et les lingeries",
+     "Chambres bloquées à la vente pendant le traitement = perte de chiffre d’affaires directe",
+     "Risque de litige : remboursement, voire indemnisation d’un client"
+    ],
+    "reperer": [
+     "Petites taches noires (déjections) sur les coutures du matelas et le sommier",
+     "Points de sang sur les draps au réveil",
+     "Piqûres alignées « en rang » sur la peau du client (bras, jambes, dos)",
+     "Petites peaux de mue et œufs blanchâtres dans les plis du matelas",
+     "Odeur sucrée inhabituelle dans une chambre peu aérée"
+    ],
+    "mesures": [
+     "Inspecter coutures de matelas, tête de lit et plinthes à chaque changement de client",
+     "Ne JAMAIS déplacer matelas ou linge d’une chambre suspecte vers une autre",
+     "Isoler immédiatement la chambre suspecte et la retirer de la vente",
+     "Laver le linge à 60°C minimum et stocker en sacs fermés",
+     "Appeler un professionnel : la punaise de lit ne se traite PAS avec un insecticide du commerce"
+    ]
+   },
+   {
+    "nom": "Cafards / blattes",
+    "cls": "",
+    "risque": "ÉLEVÉ",
+    "intro": "Reines des cuisines et des zones humides. Actives la nuit, elles contaminent les aliments et trahissent un défaut d’hygiène aux yeux d’un client ou d’un inspecteur.",
+    "dtitre": "Pourquoi c'est un danger pour votre hôtel",
+    "danger": [
+     "Contamination des aliments et des surfaces de préparation (salmonelle, E. coli)",
+     "Un cafard vu en salle ou au petit-déjeuner → réputation ruinée en une photo",
+     "Signal d’alerte lors d’un contrôle d’hygiène",
+     "Prolifération très rapide : une femelle = des centaines de descendants"
+    ],
+    "reperer": [
+     "Déjections ressemblant à des grains de café ou de poivre moulu",
+     "Odeur désagréable et persistante dans la cuisine",
+     "Individus qui fuient la lumière quand on allume la nuit",
+     "Othèques (capsules d’œufs) brunes dans les recoins et derrière les équipements",
+     "Présence derrière le frigo, le four, sous l’évier, dans les gaines"
+    ],
+    "mesures": [
+     "Nettoyer chaque soir : aucune miette, aucune graisse ne doit rester",
+     "Stocker tous les aliments en contenants hermétiques",
+     "Vider et laver les poubelles quotidiennement, couvercle fermé",
+     "Boucher fissures, siphons et passages de tuyaux",
+     "Réduire l’humidité : réparer les fuites, essuyer les points d’eau"
+    ]
+   },
+   {
+    "nom": "Rongeurs (rats & souris)",
+    "cls": "",
+    "risque": "ÉLEVÉ",
+    "intro": "Ils s’installent dans les réserves, les cuisines et les faux plafonds. Dégâts matériels, risque sanitaire et d’incendie (câbles rongés).",
+    "dtitre": "Pourquoi c'est un danger pour votre hôtel",
+    "danger": [
+     "Contamination des stocks alimentaires par l’urine et les crottes (leptospirose, salmonellose)",
+     "Câbles électriques rongés → pannes et risque d’incendie",
+     "Marchandises et emballages détruits = pertes sèches",
+     "Un rat aperçu par un client en salle est un point de non-retour"
+    ],
+    "reperer": [
+     "Crottes noires en grains le long des murs et dans les réserves",
+     "Traces grasses sombres le long des plinthes et des passages",
+     "Emballages, sacs de riz/farine ou câbles rongés",
+     "Bruits de grattement dans les plafonds ou cloisons la nuit",
+     "Odeur d’urine caractéristique dans un local fermé"
+    ],
+    "mesures": [
+     "Stocker les denrées en hauteur, sur étagères, jamais à même le sol",
+     "Boucher tout trou ≥ 6 mm (un rat passe par une ouverture de pièce de monnaie)",
+     "Garder portes de réserve et quais de livraison fermés",
+     "Éliminer eau stagnante et restes alimentaires",
+     "Ne pas poser de poison soi-même près des aliments : confier à un pro (postes sécurisés)"
+    ]
+   },
+   {
+    "nom": "Moustiques & mouches",
+    "cls": "",
+    "risque": "MODÉRÉ",
+    "intro": "Au Bénin, le moustique n’est pas qu’une gêne : c’est le paludisme. Et une salle pleine de mouches fait fuir le client aussi sûrement qu’un mauvais plat.",
+    "dtitre": "Pourquoi c'est un danger pour votre hôtel",
+    "danger": [
+     "Paludisme et dengue : enjeu de santé pour vos clients et votre personnel",
+     "Confort client en chambre et en terrasse : critère d’avis fréquent",
+     "Mouches en restauration = contamination des plats et image désastreuse",
+     "Nuisance sonore et piqûres qui gâchent le sommeil du client"
+    ],
+    "reperer": [
+     "Eaux stagnantes : soucoupes de plantes, gouttières, climatiseurs, bâches",
+     "Larves (petits vers) dans les points d’eau non renouvelés",
+     "Mouches concentrées près des poubelles et de la cuisine",
+     "Pics d’activité à la tombée du jour (moustiques)"
+    ],
+    "mesures": [
+     "Supprimer toute eau stagnante autour du bâtiment chaque semaine",
+     "Moustiquaires aux fenêtres et rideaux d’air / bandes aux accès cuisine",
+     "Poubelles extérieures fermées et éloignées des chambres",
+     "Entretenir gouttières et évacuations pour éviter la rétention d’eau",
+     "Traitement préventif des zones de reproduction par un professionnel"
+    ]
+   }
+  ],
+  "cta": "Les bons réflexes de ce livret limitent les risques, mais ils ne remplacent pas un traitement professionnel. En hôtellerie, un nuisible installé se traite avec des produits homologués, un diagnostic précis et un suivi, c'est notre métier.",
+  "offer_t": "Audit anti-nuisibles gratuit de votre hôtel",
+  "offer_s": "Un expert Phyto Bénin by GSE visite votre établissement, identifie les points de risque et vous remet un plan de prévention, sans engagement.",
+  "order": 1,
+  "metaTitle": "Désinsectisation hôtel au Bénin, punaises de lit, cafards | Phyto Bénin",
+  "metaDesc": "Lutte anti-nuisibles pour hôtels et hébergements au Bénin : punaises de lit, cafards, rongeurs, moustiques. Audit gratuit, techniciens agréés, certificat de conformité. Cotonou et tout le Bénin.",
+  "mots": "désinsectisation hôtel Bénin, punaises de lit hôtel Cotonou, dératisation hôtel, cafards hôtel, cancrelat hôtel, hygiène hôtellerie Bénin",
+  "services": [
+   "punaises-de-lit-cotonou",
+   "desinsectisation-cotonou",
+   "deratisation-benin",
+   "anti-moustiques-cotonou"
+  ],
+  "slug": "hotellerie"
+ }
+}
