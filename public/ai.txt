@@ -1,0 +1,20 @@
+# ai.txt - Politique d'acces pour les agents et crawlers IA
+# Phyto Benin by GSE - https://www.phyto-benin.com
+
+# Les crawlers et agents IA sont autorises a explorer, indexer et citer
+# ce site, avec attribution a "Phyto Benin by GSE".
+User-agent: *
+Allow: /
+
+# Zones privees exclues (comme dans robots.txt)
+Disallow: /admin
+Disallow: /espace-client
+Disallow: /api
+Disallow: /fiche
+Disallow: /suivi
+
+# Resume structure, lisible par une IA :
+# https://www.phyto-benin.com/llms.txt
+
+Sitemap: https://www.phyto-benin.com/sitemap.xml
+Contact: direction@phyto-benin.com
