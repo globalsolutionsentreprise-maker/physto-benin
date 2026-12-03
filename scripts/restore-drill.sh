@@ -63,14 +63,50 @@ pg_restore --data-only --schema=public --no-owner --no-privileges -f - "$DUMP" \
   | ( echo "SET session_replication_role=replica; begin;"; cat; echo "commit;" ) \
   | psql "$TARGET_DB_URL" -q -v ON_ERROR_STOP=0 >/dev/null
 echo "  restauration terminée"
-echo "== 6/7 vérification des DONNÉES =="
+echo "== 6/7 CONTRÔLES POST-RESTAURATION =="
+echo "  Volumes (tables critiques) :"
 psql "$TARGET_DB_URL" -t -c "select 'clients',count(*) from public.clients
  union all select 'devis',count(*) from public.devis
  union all select 'attestations',count(*) from public.attestations
  union all select 'paiements',count(*) from public.paiements
  union all select 'prospects',count(*) from public.prospects
  union all select 'admin_acces',count(*) from public.admin_acces order by 1;"
-echo "  devis orphelins (doit être 0): $(psql "$TARGET_DB_URL" -t -A -c "select count(*) from public.devis d left join public.clients c on c.id=d.client_id where d.client_id is not null and c.id is null;")"
+echo "  Intégrité référentielle : audit de TOUTES les FK (replica a désactivé l'enforcement"
+echo "  PENDANT le COPY uniquement ; ce contrôle garantit l'intégrité APRÈS chargement)."
+echo "  Attendu : 0 orphelin intra-public. Les FK vers auth.* sont non résolues si auth"
+echo "  n'a pas été restauré (mode public-seul) — ce n'est PAS une anomalie des données public."
+psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
+do $$
+declare r record; n bigint; total int:=0; bad_pub int:=0; bad_auth int:=0;
+begin
+  for r in
+    select con.conname, c.relname child, a.attname childcol,
+           pn.nspname parentns, pc.relname parent, af.attname parentcol
+    from pg_constraint con
+    join pg_class c on c.oid=con.conrelid
+    join pg_namespace cn on cn.oid=c.relnamespace and cn.nspname='public'
+    join pg_class pc on pc.oid=con.confrelid
+    join pg_namespace pn on pn.oid=pc.relnamespace
+    join unnest(con.conkey) with ordinality ck(attnum,ord) on true
+    join unnest(con.confkey) with ordinality fk(attnum,ord) on fk.ord=ck.ord
+    join pg_attribute a on a.attrelid=con.conrelid and a.attnum=ck.attnum
+    join pg_attribute af on af.attrelid=con.confrelid and af.attnum=fk.attnum
+    where con.contype='f'
+  loop
+    total:=total+1;
+    execute format('select count(*) from public.%I ch where ch.%I is not null and not exists (select 1 from %I.%I pa where pa.%I=ch.%I)',
+      r.child,r.childcol,r.parentns,r.parent,r.parentcol,r.childcol) into n;
+    if n>0 then
+      if r.parentns='auth' then bad_auth:=bad_auth+1; raise notice '[auth, attendu] %.% -> auth.% : % non resolus', r.child,r.childcol,r.parent,n;
+      else bad_pub:=bad_pub+1; raise warning '[PUBLIC ANOMALIE] %.% -> %.% : % orphelins', r.child,r.childcol,r.parent,r.parentcol,n; end if;
+    end if;
+  end loop;
+  raise notice 'FK verifiees: % | orphelins intra-public: % | FK auth non resolues (mode public-seul): %', total,bad_pub,bad_auth;
+  if bad_pub>0 then raise exception 'ECHEC integrite: % FK intra-public avec orphelins', bad_pub; end if;
+end $$;
+SQL
+echo "  Numérotation (prochains numéros, sans collision) :"
+psql "$TARGET_DB_URL" -t -c "select '  devis -> '||public.generate_devis_numero(); select '  attestation -> '||public.generate_attestation_numero();"
 echo "== 7/7 Storage (extraction + comptage) =="
 STOR="$(ls "$WORK"/storage-*.tar.zst | head -1)"
 mkdir -p "$WORK/stor"; zstd -dq -c "$STOR" | tar -C "$WORK/stor" -xf -
