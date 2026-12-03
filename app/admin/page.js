@@ -97,6 +97,9 @@ export default function Admin() {
         try {
           const { data: acces } = await supabase.from("admin_acces").select("nom, role, actif").eq("email", session.user.email).maybeSingle()
           if (acces?.actif) {
+            // Rôle "commercial" : périmètre limité à la prospection. On ne charge
+            // jamais le back-office (CRM/finances/RH…) ; redirection immédiate.
+            if (acces.role === "commercial") { window.location.href = "/admin/prospection"; return }
             setCurrentUser({ email: session.user.email, nom: acces.nom, role: acces.role })
             setConnecte(true)
             chargerTout()
@@ -197,6 +200,8 @@ export default function Admin() {
       if (!error && data?.user) {
         const { data: acces } = await supabase.from("admin_acces").select("nom, role, actif").eq("email", data.user.email).maybeSingle()
         if (acces?.actif) {
+          // Rôle "commercial" : redirigé vers son seul périmètre, la prospection.
+          if (acces.role === "commercial") { window.location.href = "/admin/prospection"; return }
           setCurrentUser({ email: data.user.email, nom: acces.nom, role: acces.role })
           setConnecte(true)
           chargerTout()
@@ -1242,6 +1247,7 @@ export default function Admin() {
                     <label style={lbl}>RÔLE</label>
                     <select value={formAcces.role} onChange={function(e) { setFormAcces(function(p) { return Object.assign({}, p, { role: e.target.value }) }) }} style={Object.assign({}, inp, { cursor: "pointer" })}>
                       <option value="lecture">Lecture seule</option>
+                      <option value="commercial">Commercial — prospection</option>
                       <option value="admin">Administrateur</option>
                     </select>
                   </div>
@@ -1262,8 +1268,26 @@ export default function Admin() {
                     }
                   } catch(e) { setAccesSaveMsg("Erreur réseau.") }
                   setAccesSaving(false)
-                }} disabled={accesSaving} style={{ backgroundColor: "#0a2e1a", color: "#d4a920", border: "none", borderRadius: "6px", padding: "10px 20px", fontSize: "13px", fontWeight: "700", cursor: accesSaving ? "wait" : "pointer", fontFamily: "inherit", opacity: accesSaving ? 0.7 : 1 }}>
+                }} disabled={accesSaving} style={{ backgroundColor: "#0a2e1a", color: "#d4a920", border: "none", borderRadius: "6px", padding: "10px 20px", fontSize: "13px", fontWeight: "700", cursor: accesSaving ? "wait" : "pointer", fontFamily: "inherit", opacity: accesSaving ? 0.7 : 1, marginRight: "10px" }}>
                   {accesSaving ? "Création..." : "Créer l'utilisateur"}
+                </button>
+                <button onClick={async function() {
+                  if (!formAcces.email || !formAcces.nom) { setAccesSaveMsg("Email et nom requis pour inviter."); return }
+                  setAccesSaving(true); setAccesSaveMsg("")
+                  try {
+                    const res = await fetch("/api/admin-auth", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: "invite_user", email: formAcces.email, nom: formAcces.nom, role: formAcces.role }) })
+                    const d = await res.json()
+                    if (d.ok) {
+                      setAccesSaveMsg((d.emailEnvoye ? "Invitation envoyée par e-mail. " : "Compte créé. E-mail non parti — ") + "Lien d'activation à transmettre : " + (d.activationLink || "(non généré)"))
+                      setFormAcces({ email: "", nom: "", role: "lecture", password: "" })
+                      chargerAdminData()
+                    } else {
+                      setAccesSaveMsg(d.error || "Erreur lors de l'invitation.")
+                    }
+                  } catch(e) { setAccesSaveMsg("Erreur réseau.") }
+                  setAccesSaving(false)
+                }} disabled={accesSaving} title="Crée le compte sans mot de passe : l'utilisateur définit le sien via un lien sécurisé." style={{ backgroundColor: "#fff", color: "#0a2e1a", border: "1.5px solid #0a2e1a", borderRadius: "6px", padding: "10px 20px", fontSize: "13px", fontWeight: "700", cursor: accesSaving ? "wait" : "pointer", fontFamily: "inherit", opacity: accesSaving ? 0.7 : 1 }}>
+                  Inviter (mot de passe défini par l'invité)
                 </button>
               </div>
             </div>

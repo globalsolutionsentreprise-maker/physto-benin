@@ -62,6 +62,64 @@ export async function POST(req) {
     return NextResponse.json({ ok: true })
   }
 
+  // Invitation sécurisée : aucun mot de passe transmis en clair. On crée le compte
+  // avec un mot de passe aléatoire JAMAIS divulgué, puis on envoie un lien officiel
+  // Supabase (type recovery) vers /espace-client/reset-password où l'invité DÉFINIT
+  // lui-même son mot de passe. Même procédé que l'onboarding espace client.
+  if (action === "invite_user") {
+    const { email, nom, role } = body
+    if (!email || !nom) return NextResponse.json({ error: "Email et nom requis." }, { status: 400 })
+    const motDePasseAleatoire = `${crypto.randomUUID()}${crypto.randomUUID()}`
+    // Crée le compte Auth (ignore l'erreur « déjà existant » pour permettre la ré-invitation).
+    const { error: authErr } = await db.auth.admin.createUser({ email, password: motDePasseAleatoire, email_confirm: true })
+    if (authErr && !/already|exist/i.test(authErr.message)) {
+      return NextResponse.json({ error: authErr.message }, { status: 400 })
+    }
+    // Ligne d'accès métier (upsert pour ré-invitation propre).
+    const { error: accErr } = await db.from("admin_acces").upsert(
+      { email, nom, role: role || "lecture", actif: true },
+      { onConflict: "email" }
+    )
+    if (accErr) return NextResponse.json({ error: accErr.message }, { status: 400 })
+    // Lien d'activation officiel (généré, envoyé via Resend comme les autres e-mails GSE).
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.phyto-benin.com"
+    let activationLink = null
+    try {
+      const { data: linkData, error: linkErr } = await db.auth.admin.generateLink({
+        type: "recovery", email,
+        options: { redirectTo: `${siteUrl}/admin/activation` },
+      })
+      if (linkErr) console.error("invite generateLink error:", linkErr.message)
+      else activationLink = linkData?.properties?.action_link || null
+    } catch (e) { console.error("invite generateLink exception:", e.message) }
+
+    let emailEnvoye = false
+    if (activationLink && process.env.RESEND_API_KEY) {
+      const html = `<!DOCTYPE html><html lang="fr"><body style="margin:0;background:#f5f5f0;font-family:Arial,Helvetica,sans-serif;">
+<div style="max-width:560px;margin:32px auto;background:#fff;border-radius:8px;overflow:hidden;">
+  <div style="background:#0a2e1a;padding:26px 36px;color:#fff;"><b style="font-size:17px;">Phyto Bénin by GSE</b></div>
+  <div style="padding:30px 36px;color:#222;font-size:14px;line-height:1.6;">
+    <p>Bonjour ${nom},</p>
+    <p>Un accès <b>${role === "commercial" ? "Commercial (prospection)" : role}</b> a été créé pour vous sur l'outil interne GSE.</p>
+    <p>Pour l'activer, définissez votre mot de passe personnel :</p>
+    <div style="text-align:center;margin:28px 0;">
+      <a href="${activationLink}" style="display:inline-block;background:#0a2e1a;color:#d4a920;text-decoration:none;padding:13px 32px;border-radius:6px;font-weight:700;">Définir mon mot de passe →</a>
+    </div>
+    <p style="color:#999;font-size:12px;">Lien à usage unique, valable un court instant. Expiré ? Utilisez « Mot de passe oublié ? » avec cette adresse e-mail.</p>
+  </div></div></body></html>`
+      try {
+        const r = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${process.env.RESEND_API_KEY}` },
+          body: JSON.stringify({ from: "GSE Phyto-Bénin <direction@phyto-benin.com>", to: email, subject: "Activation de votre accès GSE", html }),
+        })
+        emailEnvoye = r.ok
+      } catch (e) { console.error("invite email error:", e.message) }
+    }
+    // On renvoie le lien pour permettre un envoi manuel si l'e-mail n'est pas parti.
+    return NextResponse.json({ ok: true, emailEnvoye, activationLink })
+  }
+
   if (action === "update_user") {
     const { email, nom, role, actif } = body
     await db.from("admin_acces").update({ nom, role, actif }).eq("email", email)

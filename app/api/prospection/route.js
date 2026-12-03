@@ -8,7 +8,8 @@ const PRESTATION_DEFAUT = "Désinsectisation, Dératisation, Désinfection"
 
 export async function GET(req) {
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
-  if (!await verifyAdmin(req)) return Response.json({ error: "Non autorisé" }, { status: 401 })
+  // Prospection = seul périmètre ouvert au rôle "commercial" (consultation).
+  if (!await verifyAdmin(req, { allowRoles: ["commercial"] })) return Response.json({ error: "Non autorisé" }, { status: 401 })
   const url = new URL(req.url)
   const action = url.searchParams.get("action") || "list"
 
@@ -51,15 +52,21 @@ export async function GET(req) {
 
 export async function POST(req) {
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
-  const adminUser = await verifyAdmin(req)
+  const adminUser = await verifyAdmin(req, { allowRoles: ["commercial"] })
   if (!adminUser) return Response.json({ error: "Non autorisé" }, { status: 401 })
-  // Toutes les actions POST de prospection écrivent (CRUD prospects, import,
-  // conversion) → rôle "admin" strict. Le rôle "lecture" consulte via GET list.
-  if (adminUser.acces_role !== "admin") {
+  // Écritures prospection autorisées à "admin" ET "commercial".
+  // "lecture" consulte via GET uniquement.
+  if (!["admin", "commercial"].includes(adminUser.acces_role)) {
     return Response.json({ error: "Droits insuffisants : compte en lecture seule." }, { status: 403 })
   }
   const body = await req.json()
   const { action } = body
+
+  // La SUPPRESSION d'un prospect reste réservée à l'administrateur.
+  // Le commercial passe un prospect en "perdu" (avec motif) mais ne supprime pas.
+  if (action === "delete" && adminUser.acces_role !== "admin") {
+    return Response.json({ error: "Suppression réservée à l'administrateur." }, { status: 403 })
+  }
 
   if (action === "update_statut") {
     if (!STATUTS.includes(body.statut)) return Response.json({ error: "Statut invalide" }, { status: 400 })
@@ -118,6 +125,14 @@ export async function POST(req) {
   if (action === "bulk_import") {
     const rows = Array.isArray(body.rows) ? body.rows : []
     if (!rows.length) return Response.json({ error: "Aucune ligne" }, { status: 400 })
+    // Limite de taille serveur (anti-abus / anti-dump). Au-delà, refus net.
+    const MAX_IMPORT = 1000
+    if (rows.length > MAX_IMPORT) {
+      return Response.json({ error: `Import trop volumineux : ${rows.length} lignes (max ${MAX_IMPORT} par import).` }, { status: 413 })
+    }
+    // Validation minimale : on ignore les lignes sans nom et on borne la longueur
+    // des champs texte (défense en profondeur, même si le CSV est parsé côté client).
+    const clip = (v) => (typeof v === "string" ? v.trim().slice(0, 300) : v)
     // Dédup sur téléphone déjà présent.
     const { data: existing } = await supabase.from("prospects").select("telephone")
     const seen = new Set((existing || []).map(e => (e.telephone || "").replace(/\D/g, "")))
@@ -128,10 +143,10 @@ export async function POST(req) {
       if (digits && seen.has(digits)) continue
       if (digits) seen.add(digits)
       toInsert.push({
-        nom: r.nom, categorie: r.categorie || null, segment: r.segment || null,
-        telephone: r.telephone || null, email: r.email || null,
-        ville: r.ville || "Cotonou", adresse: r.adresse || null,
-        source: r.source || "import", campagne: r.campagne || null,
+        nom: clip(r.nom), categorie: clip(r.categorie) || null, segment: clip(r.segment) || null,
+        telephone: clip(r.telephone) || null, email: clip(r.email) || null,
+        ville: clip(r.ville) || "Cotonou", adresse: clip(r.adresse) || null,
+        source: clip(r.source) || "import", campagne: clip(r.campagne) || null,
       })
     }
     if (!toInsert.length) return Response.json({ ok: true, inserted: 0, skipped: rows.length })
