@@ -21,6 +21,15 @@ export default function ActivationCollaborateur() {
       if (event === "PASSWORD_RECOVERY") { setReady(true); setChecking(false) }
     })
     ;(async () => {
+      // Lien d'invitation = token_hash en query (verifyOtp côté page) : ne dépend PAS
+      // de la liste blanche de redirection Supabase. Fallback : hash-fragment / session existante.
+      const params = new URLSearchParams(window.location.search)
+      const tokenHash = params.get("token_hash")
+      const type = params.get("type")
+      if (tokenHash && type) {
+        const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: type as "recovery" | "invite" | "email" })
+        if (!error && data?.session) { setReady(true); setChecking(false); return }
+      }
       const { data } = await supabase.auth.getSession()
       if (data.session) setReady(true)
       setChecking(false)

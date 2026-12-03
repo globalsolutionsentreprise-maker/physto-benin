@@ -90,7 +90,12 @@ export async function POST(req) {
         options: { redirectTo: `${siteUrl}/admin/activation` },
       })
       if (linkErr) console.error("invite generateLink error:", linkErr.message)
-      else activationLink = linkData?.properties?.action_link || null
+      else {
+        // Lien vers NOTRE page avec token_hash (verifyOtp côté page) : indépendant de la
+        // liste blanche de redirection Supabase. Repli sur l'action_link si besoin.
+        const th = linkData?.properties?.hashed_token
+        activationLink = th ? `${siteUrl}/admin/activation?token_hash=${th}&type=recovery` : (linkData?.properties?.action_link || null)
+      }
     } catch (e) { console.error("invite generateLink exception:", e.message) }
 
     let emailEnvoye = false
