@@ -77,7 +77,9 @@ Les objets Storage sont sauvegardés par le même job (via l'API service_role). 
 - ✅ Job quotidien **actif** et **en succès** (dernier : 2026-12-02 23:44 ; série continue depuis le 25/11).
 - ✅ Secrets configurés : B2, SUPABASE_DB_URL, SERVICE_ROLE, AGE_RECIPIENTS.
 - ✅ Clé de déchiffrement présente localement (`~/gse-backup-age.key`).
-- ⚠️ **Non prouvé de bout en bout depuis ce poste** (pas de clés B2 ici) : le **drill de restauration réel** (download B2 → age -d → pg_restore → vérif) reste **à exécuter une fois** pour certifier la chaîne. Tant qu'il n'est pas fait, la restauration des données est **probable mais non certifiée**.
+- ✅ **Drill de restauration exécuté avec SUCCÈS le 2026-12-03** (sauvegarde du **2026-12-02**) : déchiffrement age OK, SHA-256 OK, `pg_restore` OK (schéma baseline + données), **clients 58 · devis 58 · prospects 139 · attestations 3 · admin_acces 2 · paiements 0**, **0 devis orphelin**, **Storage 301 objets / 70 Mo**. Chaîne DR **certifiée de bout en bout** sur base isolée.
+- **Accès B2 sans clé locale** : un workflow GitHub Actions **temporaire** (dans le repo backup) lit B2 avec ses secrets et publie la sauvegarde (déjà chiffrée) en **artifact** ; on la récupère en local (`gh run download`) puis `scripts/restore-drill.sh LOCAL_BACKUP_DIR=…`. La clé privée age ne quitte jamais le poste, les clés B2 ne quittent jamais GitHub.
+- **Dépendance à connaître** : `clients.user_id` → `auth.users`. En restauration `public`-seul, charger les données avec `session_replication_role=replica` (FK désactivées le temps du COPY). Pour restaurer AUSSI les comptes, inclure le schéma `auth`.
 
 ## 6. Procédure de vérification (`scripts/db-verify.sh`)
 
