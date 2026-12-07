@@ -61,6 +61,13 @@ export default function Admin() {
   const [formAcces, setFormAcces] = useState({ email: "", nom: "", role: "lecture", password: "" })
   const [accesSaving, setAccesSaving] = useState(false)
   const [accesSaveMsg, setAccesSaveMsg] = useState("")
+  // Onglet « Accès espace client »
+  const [accesClients, setAccesClients] = useState([])
+  const [accesClientsLoading, setAccesClientsLoading] = useState(false)
+  const [accesClientsRecherche, setAccesClientsRecherche] = useState("")
+  const [accesClientsFiltre, setAccesClientsFiltre] = useState("tous")
+  const [accesClientMsg, setAccesClientMsg] = useState("")
+  const [accesClientBusy, setAccesClientBusy] = useState(null)
   const [onglet, setOnglet] = useState("crm")
   const [sousTexte, setSousTexte] = useState("accueil")
   const [chargement, setChargement] = useState(false)
@@ -256,9 +263,42 @@ export default function Admin() {
     } catch(e) {}
   }
 
+  async function chargerAccesClients() {
+    setAccesClientsLoading(true)
+    try {
+      const res = await fetch("/api/client-acces", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: "list" }) })
+      const d = await res.json()
+      setAccesClients(d.clients || [])
+    } catch (e) {}
+    setAccesClientsLoading(false)
+  }
+
+  async function actionAccesClient(client_id, action, confirmMsg) {
+    if (confirmMsg && !confirm(confirmMsg)) return
+    setAccesClientMsg(""); setAccesClientBusy(client_id)
+    try {
+      const res = await fetch("/api/client-acces", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: action, client_id: client_id }) })
+      const d = await res.json()
+      if (d.ok) {
+        if (d.activationLink !== undefined) {
+          setAccesClientMsg(d.emailEnvoye ? "E-mail envoyé au client." : "E-mail non parti. Lien à transmettre : " + (d.activationLink || "(non généré)"))
+        } else {
+          setAccesClientMsg("Action effectuée.")
+        }
+        chargerAccesClients()
+      } else {
+        setAccesClientMsg(d.error || "Erreur.")
+      }
+    } catch (e) { setAccesClientMsg("Erreur réseau.") }
+    setAccesClientBusy(null)
+  }
+
   React.useEffect(function() {
     if ((onglet === "acces" || onglet === "journal") && currentUser?.role === "admin") {
       chargerAdminData()
+    }
+    if (onglet === "acces-clients" && currentUser?.role === "admin") {
+      chargerAccesClients()
     }
   }, [onglet])
 
@@ -557,6 +597,7 @@ export default function Admin() {
     ...(currentUser?.role === "admin" ? [
       { titre: "Admin", items: [
         { id: "acces", label: "🔐 Accès utilisateurs" },
+        { id: "acces-clients", label: "🔐 Accès espace client" },
         { id: "journal", label: "📋 Journal activité" },
       ] },
     ] : []),
@@ -1292,6 +1333,102 @@ export default function Admin() {
               </div>
             </div>
           )}
+
+          {onglet === "acces-clients" && currentUser?.role === "admin" && (() => {
+            const fmt = (d) => d ? new Date(d).toLocaleDateString("fr-FR") : "—"
+            const q = accesClientsRecherche.trim().toLowerCase()
+            const liste = accesClients.filter((c) => {
+              if (q) {
+                const hay = [c.nom, c.prenom, c.entreprise, c.email].filter(Boolean).join(" ").toLowerCase()
+                if (!hay.includes(q)) return false
+              }
+              if (accesClientsFiltre === "avec_acces") return c.compte_cree
+              if (accesClientsFiltre === "sans_acces") return !c.compte_cree
+              if (accesClientsFiltre === "actifs") return c.compte_cree && !c.banni && c.derniere_connexion
+              if (accesClientsFiltre === "jamais") return c.compte_cree && !c.derniere_connexion
+              if (accesClientsFiltre === "desactives") return c.banni
+              return true
+            })
+            const statut = (c) => {
+              if (!c.compte_cree) return { txt: "Pas d'accès", bg: "#f8f7f4", fg: "#666", bd: "#e0ddd6" }
+              if (c.banni) return { txt: "Désactivé", bg: "#fef2f2", fg: "#991b1b", bd: "#fecaca" }
+              if (!c.derniere_connexion) return { txt: "Jamais connecté", bg: "#fffbeb", fg: "#92400e", bd: "#fde68a" }
+              return { txt: "Actif", bg: "#f0fdf4", fg: "#1a6b38", bd: "#bbf7d0" }
+            }
+            const btn = { background: "none", border: "1px solid #e0ddd6", color: "#555", borderRadius: "6px", padding: "5px 10px", fontSize: "11px", cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" }
+            const btnDanger = { ...btn, border: "1px solid #fecaca", color: "#991b1b" }
+            const btnPrimary = { ...btn, border: "1px solid #0a2e1a", color: "#0a2e1a", fontWeight: "700" }
+            return (
+            <div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "16px" }}>
+                <div>
+                  <h2 style={{ fontSize: "20px", fontWeight: "700", color: "#111", marginBottom: "4px" }}>🔐 Accès espace client</h2>
+                  <p style={{ fontSize: "13px", color: "#888" }}>Gérez les accès de vos clients au portail. Désactiver bloque la connexion sans jamais supprimer les données.</p>
+                </div>
+                <button onClick={chargerAccesClients} style={{ background: "none", border: "1px solid #e0ddd6", color: "#555", borderRadius: "6px", padding: "8px 14px", fontSize: "12px", cursor: "pointer", fontFamily: "inherit" }}>↻ Actualiser</button>
+              </div>
+
+              <div style={{ display: "flex", gap: "10px", marginBottom: "16px", flexWrap: "wrap" }}>
+                <input type="text" value={accesClientsRecherche} onChange={(e) => setAccesClientsRecherche(e.target.value)} placeholder="Rechercher un client (nom, entreprise, e-mail)…" style={{ ...inp, flex: "1 1 260px" }} />
+                <select value={accesClientsFiltre} onChange={(e) => setAccesClientsFiltre(e.target.value)} style={{ ...inp, cursor: "pointer", flex: "0 0 200px" }}>
+                  <option value="tous">Tous les clients</option>
+                  <option value="avec_acces">Avec accès</option>
+                  <option value="sans_acces">Sans accès</option>
+                  <option value="actifs">Actifs</option>
+                  <option value="jamais">Jamais connectés</option>
+                  <option value="desactives">Désactivés</option>
+                </select>
+              </div>
+
+              {accesClientMsg && <p style={{ fontSize: "12px", color: accesClientMsg.includes("Erreur") || accesClientMsg.includes("non parti") ? "#991b1b" : "#1a6b38", marginBottom: "12px", wordBreak: "break-all" }}>{accesClientMsg}</p>}
+
+              {accesClientsLoading ? (
+                <div style={{ textAlign: "center", padding: "32px", color: "#888", fontSize: "13px" }}>Chargement…</div>
+              ) : liste.length === 0 ? (
+                <div style={{ textAlign: "center", padding: "32px", backgroundColor: "#f8f7f4", borderRadius: "12px", color: "#888", fontSize: "13px" }}>Aucun client pour ce filtre.</div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                  {liste.map((c) => {
+                    const s = statut(c)
+                    const busy = accesClientBusy === c.id
+                    const nomAff = c.entreprise || [c.prenom, c.nom].filter(Boolean).join(" ") || "Client"
+                    return (
+                      <div key={c.id} style={{ backgroundColor: "#fff", border: "1px solid #e8e6e0", borderRadius: "10px", padding: "14px 18px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+                        <div style={{ minWidth: "200px" }}>
+                          <div style={{ fontSize: "14px", fontWeight: "700", color: "#111", marginBottom: "2px" }}>{nomAff}</div>
+                          <div style={{ fontSize: "12px", color: "#888" }}>{c.email || "pas d'e-mail"}</div>
+                          <div style={{ fontSize: "11px", color: "#aaa", marginTop: "3px" }}>
+                            Compte créé : {fmt(c.compte_cree_le)} · Dernière connexion : {fmt(c.derniere_connexion)}
+                          </div>
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                          <span style={{ fontSize: "11px", fontWeight: "700", backgroundColor: s.bg, color: s.fg, border: "1px solid " + s.bd, borderRadius: "20px", padding: "3px 10px" }}>{s.txt}</span>
+                          {!c.compte_cree && c.email && (
+                            <button disabled={busy} onClick={() => actionAccesClient(c.id, "creer_acces", "Créer un accès espace client pour " + nomAff + " ?")} style={{ ...btnPrimary, opacity: busy ? 0.6 : 1 }}>Créer l'accès</button>
+                          )}
+                          {!c.compte_cree && !c.email && (
+                            <span style={{ fontSize: "11px", color: "#aaa" }}>Ajoutez un e-mail à la fiche</span>
+                          )}
+                          {c.compte_cree && (
+                            <>
+                              <button disabled={busy} onClick={() => actionAccesClient(c.id, "inviter", "Envoyer / renvoyer l'invitation à " + nomAff + " ?")} style={{ ...btn, opacity: busy ? 0.6 : 1 }}>{c.derniere_connexion ? "Renvoyer invit." : "Inviter"}</button>
+                              <button disabled={busy} onClick={() => actionAccesClient(c.id, "reset_mdp", "Envoyer un lien de réinitialisation de mot de passe à " + nomAff + " ?")} style={{ ...btn, opacity: busy ? 0.6 : 1 }}>Réinit. mdp</button>
+                              {c.banni ? (
+                                <button disabled={busy} onClick={() => actionAccesClient(c.id, "reactiver", "Réactiver l'accès de " + nomAff + " ?")} style={{ ...btnPrimary, opacity: busy ? 0.6 : 1 }}>Réactiver</button>
+                              ) : (
+                                <button disabled={busy} onClick={() => actionAccesClient(c.id, "desactiver", "Désactiver l'accès de " + nomAff + " ? Il ne pourra plus se connecter. Ses données sont conservées.")} style={{ ...btnDanger, opacity: busy ? 0.6 : 1 }}>Désactiver</button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+            )
+          })()}
 
           {onglet === "journal" && currentUser?.role === "admin" && (
             <div>

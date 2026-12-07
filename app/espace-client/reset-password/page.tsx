@@ -22,8 +22,17 @@ export default function ResetPassword() {
     const { data: sub } = supabase.auth.onAuthStateChange((event: string) => {
       if (event === "PASSWORD_RECOVERY") { setReady(true); setChecking(false) }
     })
-    // 2) Session déjà établie (l'événement a pu se déclencher avant le montage).
+    // 2) Lien d'invitation admin = token_hash en query (verifyOtp côté page) :
+    //    fiable, indépendant de la liste blanche de redirection Supabase.
     ;(async () => {
+      const params = new URLSearchParams(window.location.search)
+      const tokenHash = params.get("token_hash")
+      const type = params.get("type")
+      if (tokenHash && type) {
+        const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: type as "recovery" | "invite" | "email" })
+        if (!error) { setReady(true); setChecking(false); return }
+      }
+      // 3) Session déjà établie (l'événement a pu se déclencher avant le montage).
       const { data } = await supabase.auth.getSession()
       if (data.session) setReady(true)
       setChecking(false)
