@@ -94,6 +94,16 @@ export default async function NuisiblePage({ params }: { params: Promise<{ slug:
           </div>
         </div>
 
+        {n.focus && (
+          <div style={{ maxWidth: "1000px", margin: "28px auto 0", ...card }}>
+            <h2 style={h2}>{n.focus.titre}</h2>
+            <p style={{ color: "#444", fontSize: "14px", lineHeight: 1.85, marginBottom: "14px" }}>{n.focus.intro}</p>
+            <ul style={{ margin: 0, paddingLeft: "18px", color: "#444", fontSize: "14px", lineHeight: 2 }}>
+              {n.focus.points.map((p) => <li key={p}>{p}</li>)}
+            </ul>
+          </div>
+        )}
+
         <div style={{ maxWidth: "1000px", margin: "28px auto 0" }}>
           <a href={`/services/${n.service.slug}`} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", backgroundColor: "#0a2e1a", borderRadius: "10px", padding: "20px 24px", textDecoration: "none", flexWrap: "wrap" }}>
             <span style={{ color: "#fff", fontSize: "15px", fontWeight: 600 }}>Service associé : <strong style={{ color: "#d4a920" }}>{n.service.label}</strong></span>

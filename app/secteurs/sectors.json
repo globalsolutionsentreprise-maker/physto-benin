@@ -535,5 +535,138 @@
    "anti-moustiques-cotonou"
   ],
   "slug": "hotellerie"
+ },
+ "etablissements-scolaires": {
+  "title": "Livret Prévention Nuisibles - Établissements scolaires - Phyto Bénin by GSE",
+  "secteur": "Établissements scolaires",
+  "h1": "Les nuisibles dans votre école :<br>protéger la santé des élèves, la cantine et la réputation de l'établissement",
+  "lead": "Une école réunit tout ce qui attire les nuisibles : cantine, réserves de nourriture, cours végétalisées, points d'eau et forte fréquentation. Un seul incident peut inquiéter les parents et nuire durablement à l'image de l'établissement. Ce livret, conçu par <strong>Phyto Bénin by GSE</strong>, aide la direction et le personnel à identifier les 4 risques majeurs et à appliquer les bons réflexes avant qu'ils ne deviennent un problème de santé publique.",
+  "grid": [
+   "Moustiques (paludisme)",
+   "Cafards / blattes",
+   "Rongeurs",
+   "Serpents & reptiles"
+  ],
+  "note": "À garder à l'administration et à la cantine, à parcourir avec l'équipe pédagogique et le personnel d'entretien.",
+  "fiches": [
+   {
+    "nom": "Moustiques",
+    "cls": "r-crit",
+    "risque": "CRITIQUE",
+    "intro": "Premier danger sanitaire en milieu scolaire au Bénin. Ils se reproduisent dans la moindre eau stagnante de la cour et transmettent le paludisme, cause majeure d'absentéisme des élèves.",
+    "dtitre": "Pourquoi c'est un danger pour votre établissement",
+    "danger": [
+     "Transmission du paludisme et de la dengue à des enfants vulnérables",
+     "Absentéisme élevé des élèves et du personnel en saison des pluies",
+     "Responsabilité de l'établissement vis-à-vis des familles",
+     "Prolifération rapide dès les premières pluies"
+    ],
+    "reperer": [
+     "Eau stagnante dans les pneus, bidons, gouttières et soucoupes de plantes",
+     "Piqûres signalées en fin de journée et en début de matinée",
+     "Larves (petits vers) visibles à la surface des eaux dormantes",
+     "Zones d'ombre humides autour des points d'eau et sanitaires"
+    ],
+    "mesures": [
+     "Supprimer chaque semaine toute eau stagnante de la cour",
+     "Couvrir ou vider les réserves d'eau et déboucher les gouttières",
+     "Entretenir la végétation basse où les adultes se reposent",
+     "Protéger les salles occupées en soirée (internats, cours du soir)",
+     "Faire traiter les gîtes larvaires par un professionnel"
+    ]
+   },
+   {
+    "nom": "Cafards / blattes",
+    "cls": "r-high",
+    "risque": "ÉLEVÉ",
+    "intro": "Ils colonisent la cantine, la réserve alimentaire et les sanitaires, puis contaminent les repas servis aux élèves.",
+    "dtitre": "Pourquoi c'est un danger pour votre établissement",
+    "danger": [
+     "Contamination des aliments et des surfaces de la cantine",
+     "Risque de toxi-infection alimentaire collective chez les élèves",
+     "Allergies et gêne respiratoire chez les enfants sensibles",
+     "Un cafard vu par un parent, confiance perdue en une photo"
+    ],
+    "reperer": [
+     "Déjections en grains de poivre dans la cuisine et les placards",
+     "Odeur persistante dans la réserve alimentaire",
+     "Individus fuyant la lumière quand on allume la nuit",
+     "Présence derrière le réfrigérateur, sous l'évier, dans les gaines"
+    ],
+    "mesures": [
+     "Nettoyer la cantine chaque soir, aucune miette ni résidu",
+     "Stocker tous les aliments en contenants hermétiques",
+     "Vider et laver les poubelles quotidiennement, couvercle fermé",
+     "Boucher fissures, siphons et passages de tuyaux",
+     "Traiter les foyers installés avec des produits homologués, par un pro"
+    ]
+   },
+   {
+    "nom": "Rongeurs",
+    "cls": "r-high",
+    "risque": "ÉLEVÉ",
+    "intro": "Attirés par la réserve de la cantine et les déchets, ils rongent câbles et mobilier et souillent les stocks de nourriture.",
+    "dtitre": "Pourquoi c'est un danger pour votre établissement",
+    "danger": [
+     "Souillure des denrées stockées pour les repas des élèves",
+     "Transmission de maladies (leptospirose, salmonellose)",
+     "Risque d'incendie par câbles électriques rongés",
+     "Dégâts sur le mobilier, les livres et les archives"
+    ],
+    "reperer": [
+     "Crottes noires le long des murs et dans la réserve",
+     "Emballages et câbles rongés, traces de morsures",
+     "Bruits de grattage dans les faux plafonds la nuit",
+     "Traces de passage grasses le long des plinthes"
+    ],
+    "mesures": [
+     "Stocker les denrées en hauteur et en contenants fermés",
+     "Sortir les déchets de cantine chaque jour, poubelles fermées",
+     "Boucher les points d'entrée (portes, gaines, aérations)",
+     "Garder la réserve propre et dégagée du sol",
+     "Poser des stations d'appât sécurisées, hors de portée des enfants, par un pro"
+    ]
+   },
+   {
+    "nom": "Serpents & reptiles",
+    "cls": "r-mod",
+    "risque": "MODÉRÉ",
+    "intro": "Cours arborées, herbes hautes et tas de matériaux attirent serpents et gros lézards, qui peuvent surprendre un enfant.",
+    "dtitre": "Pourquoi c'est un danger pour votre établissement",
+    "danger": [
+     "Risque de morsure pour un enfant dans la cour ou le jardin",
+     "Panique collective à la vue d'un serpent pendant la récréation",
+     "Présence favorisée par les rongeurs, leur proie principale",
+     "Cachettes multiples dans un grand terrain scolaire"
+    ],
+    "reperer": [
+     "Herbes hautes, broussailles et tas de bois ou de gravats",
+     "Mues (peaux de serpent) près des murs et des réserves",
+     "Trous et galeries le long des clôtures et fondations",
+     "Forte présence de geckos et de rongeurs (proies)"
+    ],
+    "mesures": [
+     "Tondre régulièrement et dégager les abords des bâtiments",
+     "Évacuer tas de bois, gravats et débris de la cour",
+     "Lutter contre les rongeurs pour couper la source de nourriture",
+     "Boucher trous et fissures au ras du sol",
+     "Appeler un professionnel pour toute capture, jamais les enfants"
+    ]
+   }
+  ],
+  "cta": "Les bons réflexes de ce livret limitent les risques, mais ils ne remplacent pas un traitement professionnel. En milieu scolaire, la sécurité des enfants impose un diagnostic précis, des produits homologués et un suivi, c'est notre métier.",
+  "offer_t": "Audit anti-nuisibles gratuit de votre établissement",
+  "offer_s": "Un expert Phyto Bénin by GSE visite votre école, identifie les points de risque (cantine, cour, réserves, sanitaires) et vous remet un plan de prévention adapté au calendrier scolaire, sans engagement.",
+  "order": 5,
+  "metaTitle": "Lutte anti-nuisibles écoles & établissements scolaires au Bénin | Phyto Bénin",
+  "metaDesc": "Protection anti-nuisibles des écoles et établissements scolaires au Bénin : moustiques (paludisme), cafards de cantine, rongeurs, serpents dans la cour. Audit gratuit, techniciens agréés par l'État.",
+  "mots": "nuisibles école Bénin, désinsectisation école Cotonou, protection infrastructures scolaires nuisibles, dératisation école, moustiques cour d'école Bénin, anti-nuisibles crèche Bénin, désinsectisation cantine scolaire",
+  "services": [
+   "anti-moustiques-cotonou",
+   "desinsectisation-cotonou",
+   "deratisation-benin",
+   "reptiles-serpents-benin"
+  ],
+  "slug": "etablissements-scolaires"
  }
 }

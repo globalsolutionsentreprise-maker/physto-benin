@@ -15,6 +15,8 @@ export type Nuisible = {
   metaTitle: string
   metaDesc: string
   mots: string
+  // Section optionnelle pour une intention de recherche spécifique (ex. "cafard cuisine")
+  focus?: { titre: string; intro: string; points: string[] }
 }
 
 export const NUISIBLES: Record<string, Nuisible> = {
@@ -28,7 +30,18 @@ export const NUISIBLES: Record<string, Nuisible> = {
     articles: ["cafards-dans-un-restaurant-a-cotonou-les-eliminer-durablement", "cafards-a-la-maison-les-5-erreurs-qui-les-font-toujours-revenir", "blattes-germaniques-ou-americaines-identifier-son-cafard-pour-mieux-le-traiter"],
     metaTitle: "Cafards à Cotonou, Élimination Durable | Phyto Bénin",
     metaDesc: "Élimination des cafards à Cotonou et au Bénin : gel appât, pulvérisation certifiée, contrôle anti-rechute. Techniciens agréés par l'État. Devis gratuit.",
-    mots: "cafards Cotonou, blattes Bénin, élimination cafards restaurant, cafards cuisine Cotonou, anti-cafards Bénin",
+    mots: "cafards Cotonou, blattes Bénin, élimination cafards restaurant, cafards cuisine Cotonou, cafard cuisine, cafards cuisine restaurant, anti-cafards Bénin",
+    focus: {
+      titre: "Cafards dans la cuisine : pourquoi ils s'y installent",
+      intro: "La cuisine réunit tout ce qu'un cafard recherche : chaleur, humidité, nourriture et cachettes. C'est la première pièce envahie, à la maison comme en restaurant, et la plus sensible car la contamination touche directement les aliments.",
+      points: [
+        "Ils se cachent derrière le réfrigérateur, le four et le chauffe-eau, où la chaleur est constante",
+        "Ils remontent par les siphons de l'évier et les canalisations la nuit",
+        "La moindre miette, graisse ou éponge humide leur suffit pour se nourrir",
+        "Ils contaminent plans de travail, vaisselle et aliments en y laissant déjections et bactéries",
+        "Nettoyer chaque soir, stocker en bocaux hermétiques, réparer les fuites et boucher les fissures ralentit l'infestation, mais un foyer installé se traite à la source, œufs compris",
+      ],
+    },
   },
   "rats-et-souris": {
     nom: "Rats et souris", emoji: "🐀",
