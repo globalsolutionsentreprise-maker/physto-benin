@@ -1531,7 +1531,10 @@ export default function Admin() {
                     }).forEach(function(mv) {
                       var cid = mv.client_id
                       var nom = [mv.clients.prenom, mv.clients.nom].filter(Boolean).join(' ') || mv.clients.entreprise || 'Client'
-                      if (!placementsMap[cid]) placementsMap[cid] = { nom: nom, qte: 0, etiquettes: [] }
+                      if (!placementsMap[cid]) {
+                        var cliP = clientsStock.find(function(c) { return c.id === cid })
+                        placementsMap[cid] = { nom: nom, qte: 0, etiquettes: [], parc: (cliP && cliP.etiquettes_postes) || '' }
+                      }
                       placementsMap[cid].qte += parseFloat(mv.quantite) || 0
                       if (mv.etiquettes) placementsMap[cid].etiquettes.push(mv.etiquettes)
                     })
@@ -1560,7 +1563,7 @@ export default function Admin() {
                                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "65%" }}>{pl.nom}</span>
                                     <span style={{ fontWeight: "700", color: "#0a2e1a", whiteSpace: "nowrap" }}>{pl.qte % 1 === 0 ? pl.qte : pl.qte.toFixed(2)} {p.unite}</span>
                                   </div>
-                                  {pl.etiquettes.length > 0 && <div style={{ fontSize: "10px", color: "#888", marginTop: "1px" }}>🏷 N° {pl.etiquettes.join(', ')}</div>}
+                                  {(pl.parc || pl.etiquettes.length > 0) && <div style={{ fontSize: "10px", color: "#888", marginTop: "1px" }}>🏷 N° {pl.parc || pl.etiquettes.join(', ')}</div>}
                                 </div>
                               )
                             })}
