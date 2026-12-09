@@ -8,6 +8,7 @@ import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveCo
 import { resumeContrat, dateFinContrat, paiementsParPassages } from "@/lib/contrat-analyse.mjs"
 import { clientMatchesQuery } from "@/lib/client-search.mjs"
 import { synthDepenses, isInvestissement } from "@/lib/depenses-affaire.mjs"
+import { parseEtiquettes, mergeEtiquettes } from "@/lib/etiquettes.mjs"
 import DocumentsClient from "./DocumentsClient"
 
 const supabase = createClient(
@@ -165,7 +166,7 @@ export default function Admin() {
       const [stRes, mvRes, clRes] = await Promise.all([
         supabase.from('stock_produits').select('*').order('nom'),
         supabase.from('stock_mouvements').select('*, clients(id, nom, prenom, entreprise)').order('created_at', { ascending: false }),
-        supabase.from('clients').select('id, nom, prenom, entreprise').order('nom'),
+        supabase.from('clients').select('id, nom, prenom, entreprise, etiquettes_postes').order('nom'),
       ])
       if (stRes.data) setStockProduits(stRes.data)
       if (mvRes.data) setStockMouvements(mvRes.data)
@@ -608,7 +609,7 @@ export default function Admin() {
     const [stRes, mvRes, clRes] = await Promise.all([
       supabase.from('stock_produits').select('*').order('nom'),
       supabase.from('stock_mouvements').select('*, clients(id, nom, prenom, entreprise)').order('created_at', { ascending: false }),
-      supabase.from('clients').select('id, nom, prenom, entreprise').order('nom'),
+      supabase.from('clients').select('id, nom, prenom, entreprise, etiquettes_postes').order('nom'),
     ])
     if (stRes.data) setStockProduits(stRes.data)
     if (mvRes.data) setStockMouvements(mvRes.data)
@@ -623,7 +624,7 @@ export default function Admin() {
     setStockModal({ mode: 'form', produit: p })
   }
   function ouvrirMouvementStock(p, sens) {
-    setStockForm({ qte: '', clientId: '', note: '' })
+    setStockForm({ qte: '', clientId: '', note: '', etiquettes: '' })
     setStockModal({ mode: sens, produit: p })
   }
   async function sauvegarderFormStock() {
@@ -642,11 +643,15 @@ export default function Admin() {
     await rechargerStock()
   }
   async function appliquerMouvementStock() {
-    var delta = parseFloat(stockForm.qte) || 0
+    var isSortie = stockModal.mode === 'sortie'
+    // Sortie chez un client : si on saisit les numéros d'étiquettes posées,
+    // la quantité est DÉDUITE des plages (ex. "1-107" = 107), jamais retapée.
+    var etq = (isSortie && (stockForm.etiquettes || '').trim()) ? parseEtiquettes(stockForm.etiquettes) : null
+    if (etq && !etq.ok) { alert('Étiquettes invalides : ' + etq.error); return }
+    var delta = etq ? etq.count : (parseFloat(stockForm.qte) || 0)
     if (!delta) return
     setStockSaving(true)
     var p = stockModal.produit
-    var isSortie = stockModal.mode === 'sortie'
     var newQte = parseFloat(p.quantite) + (isSortie ? -delta : delta)
     if (newQte < 0) newQte = 0
     // ponytail: 2 écritures non atomiques (pas de transaction côté client) ; sur échec
@@ -656,12 +661,20 @@ export default function Admin() {
         produit_id: p.id, type: stockModal.mode, quantite: delta,
         client_id: (isSortie && stockForm.clientId) ? stockForm.clientId : null,
         note: stockForm.note || null,
+        etiquettes: etq ? etq.text : null,
       }),
       supabase.from('stock_produits').update({ quantite: newQte, updated_at: new Date().toISOString() }).eq('id', p.id),
     ])
     setStockSaving(false)
     var mvErr = mvRes.error || pdRes.error
     if (mvErr) { await rechargerStock(); alert('Erreur mouvement stock : ' + mvErr.message + '\nLa quantité affichée a été resynchronisée, vérifiez-la.'); return }
+    // Les N° déposés remontent dans le parc du client (union), pour se retrouver
+    // ensuite dans la fiche de passage et la fiche client. Source de vérité = clients.etiquettes_postes.
+    if (etq && etq.text && isSortie && stockForm.clientId) {
+      var cliStock = clientsStock.find(function(c) { return c.id === stockForm.clientId })
+      var u = mergeEtiquettes((cliStock && cliStock.etiquettes_postes) || '', etq.text)
+      if (u.ok) await supabase.from('clients').update({ etiquettes_postes: u.text }).eq('id', stockForm.clientId)
+    }
     setStockModal(null)
     await rechargerStock()
   }
@@ -717,6 +730,16 @@ export default function Admin() {
               React.createElement('div', null,
                 React.createElement('label', { style: lbl }, 'Quantité ' + (isEntree ? 'achetée / reçue' : 'déposée / utilisée') + ' (' + m.produit.unite + ')'),
                 React.createElement('input', { type: 'number', min: '0', step: '0.1', value: stockForm.qte || '', onChange: function(e) { setStockForm(function(prev) { return Object.assign({}, prev, { qte: e.target.value }) }) }, placeholder: '0', autoFocus: true, style: Object.assign({}, inp, { fontSize: '20px', textAlign: 'center', fontWeight: '700', color: couleur }) })
+              ),
+              !isEntree && React.createElement('div', null,
+                React.createElement('label', { style: lbl }, 'N° des étiquettes posées (optionnel)'),
+                React.createElement('input', { value: stockForm.etiquettes || '', onChange: function(e) { setStockForm(function(prev) { return Object.assign({}, prev, { etiquettes: e.target.value }) }) }, placeholder: 'Ex : 1-107, 109-150', style: inp }),
+                (function() {
+                  if (!(stockForm.etiquettes || '').trim()) return null
+                  var r = parseEtiquettes(stockForm.etiquettes)
+                  if (!r.ok) return React.createElement('div', { style: { fontSize: '11px', color: '#991b1b', marginTop: '4px' } }, '⚠ ' + r.error)
+                  return React.createElement('div', { style: { fontSize: '11px', color: '#1a6b38', marginTop: '4px' } }, r.count + ' boîte(s) · la quantité est calculée depuis les numéros' + (r.ranges.length > 1 ? ' (plages non contiguës = étiquettes manquantes)' : ''))
+                })()
               ),
               !isEntree && React.createElement('div', null,
                 React.createElement('label', { style: lbl }, 'Client concerné (optionnel)'),
@@ -1508,8 +1531,9 @@ export default function Admin() {
                     }).forEach(function(mv) {
                       var cid = mv.client_id
                       var nom = [mv.clients.prenom, mv.clients.nom].filter(Boolean).join(' ') || mv.clients.entreprise || 'Client'
-                      if (!placementsMap[cid]) placementsMap[cid] = { nom: nom, qte: 0 }
+                      if (!placementsMap[cid]) placementsMap[cid] = { nom: nom, qte: 0, etiquettes: [] }
                       placementsMap[cid].qte += parseFloat(mv.quantite) || 0
+                      if (mv.etiquettes) placementsMap[cid].etiquettes.push(mv.etiquettes)
                     })
                     var placements = Object.values(placementsMap).filter(function(pl) { return pl.qte > 0 }).sort(function(a,b){ return b.qte - a.qte })
 
@@ -1531,9 +1555,12 @@ export default function Admin() {
                             <div style={{ fontSize: "10px", fontWeight: "700", color: "#888", textTransform: "uppercase", marginBottom: "8px" }}>📍 Chez les clients</div>
                             {placements.map(function(pl, idx) {
                               return (
-                                <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "12px", color: "#444", marginBottom: idx < placements.length - 1 ? "5px" : 0 }}>
-                                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "65%" }}>{pl.nom}</span>
-                                  <span style={{ fontWeight: "700", color: "#0a2e1a", whiteSpace: "nowrap" }}>{pl.qte % 1 === 0 ? pl.qte : pl.qte.toFixed(2)} {p.unite}</span>
+                                <div key={idx} style={{ marginBottom: idx < placements.length - 1 ? "6px" : 0 }}>
+                                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "12px", color: "#444" }}>
+                                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "65%" }}>{pl.nom}</span>
+                                    <span style={{ fontWeight: "700", color: "#0a2e1a", whiteSpace: "nowrap" }}>{pl.qte % 1 === 0 ? pl.qte : pl.qte.toFixed(2)} {p.unite}</span>
+                                  </div>
+                                  {pl.etiquettes.length > 0 && <div style={{ fontSize: "10px", color: "#888", marginTop: "1px" }}>🏷 N° {pl.etiquettes.join(', ')}</div>}
                                 </div>
                               )
                             })}
@@ -1688,7 +1715,7 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
   const [editingClient, setEditingClient] = React.useState(null)
   const [submittingClient, setSubmittingClient] = React.useState(false)
   const [clientDetail, setClientDetail] = React.useState(null)
-  const [formClient, setFormClient] = React.useState({ prenom: "", nom: "", email: "", telephone: "", entreprise: "", adresse: "", bilingue: false })
+  const [formClient, setFormClient] = React.useState({ prenom: "", nom: "", email: "", telephone: "", entreprise: "", adresse: "", bilingue: false, etiquettes_postes: "" })
   // Historique (journal Phase 2) des devis du client ouvert : chargé à l'ouverture
   // de la fiche, affiché par dossier dans renderDossier.
   const [journalDossier, setJournalDossier] = React.useState([])
@@ -2080,14 +2107,14 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
   function ouvrirAjoutClient() {
     setEditingClient(null)
     setLeadEnConversion(null)
-    setFormClient({ prenom: "", nom: "", email: "", telephone: "", entreprise: "", adresse: "", ifu: "", rccm: "", bilingue: false })
+    setFormClient({ prenom: "", nom: "", email: "", telephone: "", entreprise: "", adresse: "", ifu: "", rccm: "", bilingue: false, etiquettes_postes: "" })
     setShowFormClient(true)
     setMsg("")
   }
 
   function ouvrirEditionClient(c) {
     setEditingClient(c)
-    setFormClient({ prenom: c.prenom || "", nom: c.nom || "", email: c.email || "", telephone: c.telephone || "", entreprise: c.entreprise || "", adresse: c.adresse || "", ifu: c.ifu || "", rccm: c.rccm || "", bilingue: !!c.bilingue })
+    setFormClient({ prenom: c.prenom || "", nom: c.nom || "", email: c.email || "", telephone: c.telephone || "", entreprise: c.entreprise || "", adresse: c.adresse || "", ifu: c.ifu || "", rccm: c.rccm || "", bilingue: !!c.bilingue, etiquettes_postes: c.etiquettes_postes || "" })
     setShowFormClient(true)
     setMsg("")
   }
@@ -3653,7 +3680,15 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
       signatureTech: f.signature_tech_data_url || '',
       superviseurNom: f.superviseur_nom || '',
       superviseurContact: f.superviseur_contact || '',
-      controleData: f.controle_data || {},
+      controleData: (function() {
+        var cd = f.controle_data || {}
+        var p = cd.postes || {}
+        // Repli parc client si la fiche n'a pas encore de N° d'étiquettes.
+        if (!(p.etiquettes || '').trim() && client && client.etiquettes_postes) {
+          return Object.assign({}, cd, { postes: Object.assign({}, p, { etiquettes: client.etiquettes_postes }) })
+        }
+        return cd
+      })(),
     })
     setFicheModal({ client: client || {}, editingId: f.id, existingNumero: f.numero_unique, medias: f.medias || [] })
     // Signer les URLs des médias pour l'aperçu/retouche dans l'éditeur.
@@ -3694,6 +3729,8 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
       signatureTech: '',
       superviseurNom: '',
       superviseurContact: '',
+      // Parc du client pré-rempli : la fiche de contrôle part des N° déjà posés.
+      controleData: { postes: { etiquettes: c.etiquettes_postes || '' } },
     })
     setFicheModal({ client: c, devis: devis || null })
   }
@@ -3751,6 +3788,15 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
         opErr = ins.error
       }
       if (opErr) { setMsg('Erreur: ' + opErr.message); setSavingFiche(false); return }
+      // Sync parc : la fiche de contrôle reflète les N° réellement en place → on met à jour
+      // le parc du client (source de vérité partagée avec le stock et la fiche client).
+      if (estControle) {
+        var etqFiche = (((ficheForm.controleData || {}).postes || {}).etiquettes || '').trim()
+        var cidFiche = ficheModal.client && ficheModal.client.id
+        if (cidFiche && etqFiche && parseEtiquettes(etqFiche).ok) {
+          await db.from('clients').update({ etiquettes_postes: etqFiche }).eq('id', cidFiche)
+        }
+      }
       if (!isEditing && ficheModal.devis) await avancerEtapeMin(ficheModal.devis.id, 'certificat')
       var mediasSignes = await signMediasAdmin(ficheModal.medias)
       var html = estControle
@@ -3947,6 +3993,14 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
               React.createElement('div', null, React.createElement('div', { style: { fontSize: '11px', color: '#666', marginBottom: '3px' } }, 'Installés'), React.createElement('input', { type: 'number', value: (cd.postes && cd.postes.installes) || '', onChange: function(e) { updPoste('installes', e.target.value) }, placeholder: 'ex : 12', style: inp2 })),
               React.createElement('div', null, React.createElement('div', { style: { fontSize: '11px', color: '#666', marginBottom: '3px' } }, 'Consommés / actifs'), React.createElement('input', { type: 'number', value: (cd.postes && cd.postes.actifs) || '', onChange: function(e) { updPoste('actifs', e.target.value) }, placeholder: 'ex : 4', style: inp2 }))
             ),
+            React.createElement('div', { style: { fontSize: '11px', color: '#666', margin: '4px 0 3px' } }, 'N° des étiquettes posées'),
+            React.createElement('input', { value: (cd.postes && cd.postes.etiquettes) || '', onChange: function(e) { updPoste('etiquettes', e.target.value) }, placeholder: 'ex : 1-107, 109-150', style: Object.assign({}, inp2, { marginBottom: '2px' }) }),
+            (function() {
+              if (!((cd.postes && cd.postes.etiquettes) || '').trim()) return null
+              var r = parseEtiquettes(cd.postes.etiquettes)
+              if (!r.ok) return React.createElement('div', { style: { fontSize: '11px', color: '#991b1b', marginBottom: '8px' } }, '⚠ ' + r.error)
+              return React.createElement('div', { style: { fontSize: '11px', color: '#1a6b38', marginBottom: '8px' } }, r.count + ' poste(s)' + (r.ranges.length > 1 ? ' · plages non contiguës' : ''))
+            })(),
             React.createElement('div', { style: { fontSize: '11px', color: '#666', margin: '4px 0 3px' } }, 'Niveau de consommation'),
             React.createElement('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' } },
               NIVEAUX_CONSO.map(function(v) { var on = (cd.postes && cd.postes.niveau) === v; return React.createElement('button', { key: v, type: 'button', onClick: function() { updPoste('niveau', on ? '' : v) }, style: pillBtn(on) }, v) })
@@ -5857,6 +5911,15 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
           React.createElement("div", null, React.createElement("label", { style: lbl }, "IFU"), React.createElement("input", { value: formClient.ifu || "", onChange: function(e) { setFormClient(Object.assign({}, formClient, { ifu: e.target.value })) }, placeholder: "N° IFU (entreprise)", style: inp })),
           React.createElement("div", null, React.createElement("label", { style: lbl }, "RCCM"), React.createElement("input", { value: formClient.rccm || "", onChange: function(e) { setFormClient(Object.assign({}, formClient, { rccm: e.target.value })) }, placeholder: "N° RCCM (entreprise)", style: inp })),
           React.createElement("div", { style: { gridColumn: "1/-1" } }, React.createElement("label", { style: lbl }, "Adresse"), React.createElement("input", { value: formClient.adresse, onChange: function(e) { setFormClient(Object.assign({}, formClient, { adresse: e.target.value })) }, placeholder: "Ex: Cadjehoun, Cotonou", style: inp })),
+          React.createElement("div", { style: { gridColumn: "1/-1" } },
+            React.createElement("label", { style: lbl }, "Étiquettes des postes d'appâtage posés (N°)"),
+            React.createElement("input", { value: formClient.etiquettes_postes || "", onChange: function(e) { setFormClient(Object.assign({}, formClient, { etiquettes_postes: e.target.value })) }, placeholder: "Ex: 1-107, 109-150", style: inp }),
+            (function() {
+              if (!(formClient.etiquettes_postes || "").trim()) return null
+              var r = parseEtiquettes(formClient.etiquettes_postes)
+              return React.createElement("div", { style: { fontSize: "11px", color: r.ok ? "#1a6b38" : "#991b1b", marginTop: "4px" } }, r.ok ? (r.count + " poste(s)" + (r.ranges.length > 1 ? " · plages non contiguës (étiquettes manquantes)" : "")) : ("⚠ " + r.error))
+            })()
+          ),
           React.createElement("label", { style: { gridColumn: "1/-1", display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", color: "#333", cursor: "pointer", padding: "4px 0" } },
             React.createElement("input", { type: "checkbox", checked: !!formClient.bilingue, onChange: function(e) { setFormClient(Object.assign({}, formClient, { bilingue: e.target.checked })) }, style: { width: "16px", height: "16px", cursor: "pointer" } }),
             "Documents bilingues (FR + EN) — client anglophone")
@@ -6229,7 +6292,8 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
           React.createElement('div', { style: { fontSize: '12px', color: '#666', display: 'flex', gap: '16px', flexWrap: 'wrap' } },
             cl.email ? React.createElement('span', null, '✉ ' + cl.email) : null,
             cl.telephone ? React.createElement('span', null, '📱 ' + cl.telephone) : null,
-            cl.adresse ? React.createElement('span', null, '📍 ' + cl.adresse) : null
+            cl.adresse ? React.createElement('span', null, '📍 ' + cl.adresse) : null,
+            cl.etiquettes_postes ? React.createElement('span', { style: { fontWeight: '600', color: '#0a2e1a' } }, '🏷 Postes N° ' + cl.etiquettes_postes + ' (' + parseEtiquettes(cl.etiquettes_postes).count + ')') : null
           )
         )
       ),
