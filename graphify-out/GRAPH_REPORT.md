@@ -1,16 +1,16 @@
-# Graph Report - gse-site  (2026-11-29)
+# Graph Report - gse-site  (2026-12-10)
 
 ## Corpus Check
-- 287 files · ~852,209 words
+- 309 files · ~883,102 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 1339 nodes · 1504 edges · 148 communities (105 shown, 43 thin omitted)
+- 1566 nodes · 1746 edges · 185 communities (136 shown, 49 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 3 edges (avg confidence: 0.8)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `bfa2c4b3`
+- Built from commit: `370cca73`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -70,7 +70,6 @@
 - [[_COMMUNITY_Community 54|Community 54]]
 - [[_COMMUNITY_Community 56|Community 56]]
 - [[_COMMUNITY_Community 58|Community 58]]
-- [[_COMMUNITY_Community 59|Community 59]]
 - [[_COMMUNITY_Community 61|Community 61]]
 - [[_COMMUNITY_Community 62|Community 62]]
 - [[_COMMUNITY_Community 63|Community 63]]
@@ -149,35 +148,72 @@
 - [[_COMMUNITY_Community 145|Community 145]]
 - [[_COMMUNITY_Community 146|Community 146]]
 - [[_COMMUNITY_Community 147|Community 147]]
+- [[_COMMUNITY_Community 148|Community 148]]
+- [[_COMMUNITY_Community 149|Community 149]]
+- [[_COMMUNITY_Community 150|Community 150]]
+- [[_COMMUNITY_Community 151|Community 151]]
+- [[_COMMUNITY_Community 152|Community 152]]
+- [[_COMMUNITY_Community 153|Community 153]]
+- [[_COMMUNITY_Community 154|Community 154]]
+- [[_COMMUNITY_Community 155|Community 155]]
+- [[_COMMUNITY_Community 156|Community 156]]
+- [[_COMMUNITY_Community 157|Community 157]]
+- [[_COMMUNITY_Community 158|Community 158]]
+- [[_COMMUNITY_Community 159|Community 159]]
+- [[_COMMUNITY_Community 160|Community 160]]
+- [[_COMMUNITY_Community 161|Community 161]]
+- [[_COMMUNITY_Community 162|Community 162]]
+- [[_COMMUNITY_Community 163|Community 163]]
+- [[_COMMUNITY_Community 164|Community 164]]
+- [[_COMMUNITY_Community 165|Community 165]]
+- [[_COMMUNITY_Community 166|Community 166]]
+- [[_COMMUNITY_Community 167|Community 167]]
+- [[_COMMUNITY_Community 168|Community 168]]
+- [[_COMMUNITY_Community 169|Community 169]]
+- [[_COMMUNITY_Community 170|Community 170]]
+- [[_COMMUNITY_Community 171|Community 171]]
+- [[_COMMUNITY_Community 172|Community 172]]
+- [[_COMMUNITY_Community 173|Community 173]]
+- [[_COMMUNITY_Community 174|Community 174]]
+- [[_COMMUNITY_Community 175|Community 175]]
+- [[_COMMUNITY_Community 177|Community 177]]
+- [[_COMMUNITY_Community 178|Community 178]]
+- [[_COMMUNITY_Community 179|Community 179]]
+- [[_COMMUNITY_Community 180|Community 180]]
+- [[_COMMUNITY_Community 181|Community 181]]
+- [[_COMMUNITY_Community 182|Community 182]]
+- [[_COMMUNITY_Community 183|Community 183]]
+- [[_COMMUNITY_Community 184|Community 184]]
+- [[_COMMUNITY_Community 185|Community 185]]
 
 ## God Nodes (most connected - your core abstractions)
-1. `verifyAdmin()` - 17 edges
-2. `verifyAdminWrite()` - 16 edges
-3. `compilerOptions` - 16 edges
-4. `POST()` - 14 edges
-5. `Devis à lignes multiples (multi-secteurs) — Design` - 13 edges
-6. `Plan — Unification du CRM (piste 1 : tout en React, suppression de crm.html)` - 13 edges
-7. `Agent WhatsApp IA — Implementation Plan` - 12 edges
-8. `Frise d'encaissement des contrats` - 12 edges
-9. `Offre de bienvenue — Remise automatique 10% — Implementation Plan` - 11 edges
-10. `Agent WhatsApp IA — Phyto Bénin` - 11 edges
+1. `restauration` - 17 edges
+2. `entrepots` - 17 edges
+3. `commerces` - 17 edges
+4. `hotellerie` - 17 edges
+5. `etablissements-scolaires` - 17 edges
+6. `verifyAdmin()` - 17 edges
+7. `verifyAdminWrite()` - 17 edges
+8. `compilerOptions` - 16 edges
+9. `POST()` - 14 edges
+10. `Devis à lignes multiples (multi-secteurs) — Design` - 13 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `Accueil()` --calls--> `C`  [INFERRED]
+  app/(home)/page.tsx → lib/client-search.test.mjs
+- `SectionClientsDevis()` --calls--> `clientMatchesQuery()`  [EXTRACTED]
+  app/admin/page.js → lib/client-search.mjs
 - `SectionClientsDevis()` --calls--> `paiementsParPassages()`  [EXTRACTED]
   app/admin/page.js → lib/contrat-analyse.mjs
 - `SectionClientsDevis()` --calls--> `resumeContrat()`  [EXTRACTED]
   app/admin/page.js → lib/contrat-analyse.mjs
-- `SectionClientsDevis()` --calls--> `appendEnglishPage()`  [EXTRACTED]
-  app/admin/page.js → lib/doc-bilingue.js
-- `POST()` --calls--> `emettreAttestation()`  [EXTRACTED]
-  app/api/generate-attestation/route.ts → lib/attestation.js
-- `GET()` --calls--> `offresContrat()`  [EXTRACTED]
-  app/api/generate-contract/route.js → lib/contrat-analyse.mjs
+- `SectionClientsDevis()` --calls--> `isInvestissement()`  [EXTRACTED]
+  app/admin/page.js → lib/depenses-affaire.mjs
 
 ## Import Cycles
 - None detected.
 
-## Communities (148 total, 43 thin omitted)
+## Communities (185 total, 49 thin omitted)
 
 ### Community 0 - "Community 0"
 Cohesion: 0.11
@@ -193,7 +229,7 @@ Nodes (19): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModu
 
 ### Community 3 - "Community 3"
 Cohesion: 0.06
-Nodes (19): generateMetadata(), generateStaticParams(), metadata, Accueil(), Blog(), slugifier(), WA_MSG, CAT_LABEL (+11 more)
+Nodes (19): generateMetadata(), generateStaticParams(), metadata, Blog(), slugifier(), WA_MSG, CAT_LABEL, STATUT_LABELS (+11 more)
 
 ### Community 4 - "Community 4"
 Cohesion: 0.15
@@ -228,16 +264,16 @@ Cohesion: 0.33
 Nodes (5): Commit, Deploy, Post-deploy, Pre-deploy checklist, Supabase migrations
 
 ### Community 12 - "Community 12"
-Cohesion: 0.16
-Nodes (7): DERNIERE_MODIF, pagesStatiques, Nuisible, NUISIBLE_SLUGS, NUISIBLES, titreArticle(), metadata
+Cohesion: 0.15
+Nodes (8): DERNIERE_MODIF, pagesStatiques, SECTEUR_SLUGS, Nuisible, NUISIBLE_SLUGS, NUISIBLES, titreArticle(), metadata
 
 ### Community 13 - "Community 13"
 Cohesion: 0.33
 Nodes (5): Contraintes, graphify, Règles impératives, SELF-LEARNING, Skill routing
 
 ### Community 14 - "Community 14"
-Cohesion: 0.10
-Nodes (44): callGeminiWithRetry(), POST(), CRM_READ_ACTIONS, expirerDevisEnRetard(), fail(), GET(), POST(), appliquerContraintes() (+36 more)
+Cohesion: 0.08
+Nodes (55): callGeminiWithRetry(), POST(), esc(), POST(), CRM_READ_ACTIONS, expirerDevisEnRetard(), fail(), GET() (+47 more)
 
 ### Community 16 - "Community 16"
 Cohesion: 0.33
@@ -252,8 +288,8 @@ Cohesion: 0.40
 Nodes (4): QA checklist for CRM module (crm.html), QA checklist for RH module (rh.html), Reporting, Test targets
 
 ### Community 22 - "Community 22"
-Cohesion: 0.05
-Nodes (37): CATEGORIES, cleanName(), j(), POST(), validateFile(), creerBrouillonDevis(), findAuthUserId(), POST() (+29 more)
+Cohesion: 0.27
+Nodes (9): callGeminiWithRetry(), POST(), verifyAdmin(), verifyAdminWrite(), CATEGORIES, cleanName(), j(), POST() (+1 more)
 
 ### Community 23 - "Community 23"
 Cohesion: 0.40
@@ -322,10 +358,6 @@ Nodes (3): Nuisible, Ville, VILLES
 ### Community 58 - "Community 58"
 Cohesion: 0.14
 Nodes (13): 1. Empreinte FedaPay, 2. Données de production (à vérifier en lecture seule AVANT toute migration), 3. Supprimer / conserver / remplacer, 4. Parcours cible hors site (réemploi de `paiements`), 5. Impacts existants, 6. Plan de retrait (ordonné, sur autorisation par lot), A. Code 100 % FedaPay → à retirer (Lot C), Audit FedaPay & plan de retrait — GSE / Phyto-Bénin (+5 more)
-
-### Community 59 - "Community 59"
-Cohesion: 0.29
-Nodes (9): esc(), POST(), canonical(), GET(), POST(), signatureValide(), signQuery(), appendEnglishPage() (+1 more)
 
 ### Community 61 - "Community 61"
 Cohesion: 0.13
@@ -448,8 +480,8 @@ Cohesion: 0.40
 Nodes (4): faq, name, updated, url
 
 ### Community 108 - "Community 108"
-Cohesion: 0.05
-Nodes (56): CAT_LABEL, CATS, EMPTY, STATUT, buildCertificatHtml(), buildRapportIntervHtml(), buildRapportVisiteHtml(), CHIFFRES_DEFAUT (+48 more)
+Cohesion: 0.19
+Nodes (15): buildCertificatHtml(), buildRapportIntervHtml(), buildRapportVisiteHtml(), CHIFFRES_DEFAUT, clientNomComplet(), gseFooter(), gseHeader(), gseSigs() (+7 more)
 
 ### Community 109 - "Community 109"
 Cohesion: 0.27
@@ -543,20 +575,144 @@ Nodes (5): Partie 1 - Isolation A/B (EXÉCUTÉ, production, lecture seule), Part
 Cohesion: 0.40
 Nodes (4): 1. Automatisé (EXÉCUTÉ, vert), 2. Parcours à tester en recette (À FAIRE après déploiement, comptes fictifs), 3. Vérifications déjà faites en production (Mission 9, lecture seule), Tests fonctionnels - parcours d'authentification
 
+### Community 148 - "Community 148"
+Cohesion: 0.12
+Nodes (16): 1.1 Ce qui existe (audit lecture seule du projet de production), 1.2 Ce qui est déjà sauvegardé, 1.3 Ce qui n'est PAS sauvegardé (le vrai risque), 1. État actuel de la protection des données, 2. Risques identifiés, 3.1 Principe, 3.2 Composants (tous en offre gratuite, sans abonnement), 3.3 Schéma de fonctionnement (quotidien) (+8 more)
+
+### Community 149 - "Community 149"
+Cohesion: 0.12
+Nodes (17): commerces, cta, fiches, grid, h1, lead, metaDesc, metaTitle (+9 more)
+
+### Community 150 - "Community 150"
+Cohesion: 0.12
+Nodes (17): entrepots, cta, fiches, grid, h1, lead, metaDesc, metaTitle (+9 more)
+
+### Community 151 - "Community 151"
+Cohesion: 0.12
+Nodes (17): etablissements-scolaires, cta, fiches, grid, h1, lead, metaDesc, metaTitle (+9 more)
+
+### Community 152 - "Community 152"
+Cohesion: 0.12
+Nodes (17): hotellerie, cta, fiches, grid, h1, lead, metaDesc, metaTitle (+9 more)
+
+### Community 153 - "Community 153"
+Cohesion: 0.12
+Nodes (17): restauration, cta, fiches, grid, h1, lead, metaDesc, metaTitle (+9 more)
+
+### Community 154 - "Community 154"
+Cohesion: 0.18
+Nodes (11): #1 — Webhook FedaPay sans vérification de signature — **CRITIQUE · CONFIRMÉ**, #2 — `/api/generate-attestation` sans authentification — **CRITIQUE · CONFIRMÉ**, #3 — `/api/create-payment` sans contrôle de propriété — **IMPORTANT · CONFIRMÉ**, #4 — Vérification QR publique bloquée par RLS — **CONFIRMÉ**, #5 — Solde 40 % exigible trop tôt — **CONFIRMÉ (cause racine identifiée)**, #6 — `reset-password` : route inexistante — **CONFIRMÉ**, #7 — Désynchronisation e-mail compte client / Supabase Auth — **CONFIRMÉ (risque)**, #8 — Signataire des attestations non conforme — **CONFIRMÉ** (+3 more)
+
+### Community 155 - "Community 155"
+Cohesion: 0.20
+Nodes (9): 0. Trois choses DISTINCTES à ne pas confondre, 1. Reconstruire le SCHÉMA (depuis le dépôt), 2. Restaurer les DONNÉES (depuis le backup B2), 3. Restaurer les FICHIERS (Storage), 4. Reprise après sinistre COMPLÈTE (ordre), 5. État du dispositif de sauvegarde (vérifié le 2026-12-03), 6. Procédure de vérification (`scripts/db-verify.sh`), 7. ⚠️ Divergence historique dépôt ↔ production (IMPORTANT) (+1 more)
+
+### Community 156 - "Community 156"
+Cohesion: 0.22
+Nodes (4): Fiche, Sector, SECTORS, SERVICE_LABEL
+
+### Community 157 - "Community 157"
+Cohesion: 0.22
+Nodes (9): LIVRABLE 7 — Plan de développement (par phases, sécurité d'abord), Phase 0 — Fondations & vérifications (bloquant), Phase 1 — Correctifs sécurité critiques (#1, #2, #9), Phase 2 — Correctifs importants (#4, #5, #6, #7, #8), Phase 3 — Référentiel documentaire (`documents_clients` + bucket privé), Phase 4 — Dépôt de factures + rôle comptable (+ notifications e-mail), Phase 5 — Paiements hors-ligne + chèques/décharges, Phase 6 — Enrichissement portail (dashboard complet, interventions, espace contrat, assistance) (+1 more)
+
+### Community 158 - "Community 158"
+Cohesion: 0.31
+Nodes (8): champsOffre(), GET(), OFFRE_BOOL, OFFRE_NUM, OFFRE_TXT, POST(), RECRUT_READ_ACTIONS, sb()
+
+### Community 159 - "Community 159"
+Cohesion: 0.25
+Nodes (8): 1.1 Technologies, 1.2 Un seul projet Supabase ? — [HYPOTHÈSE forte, non prouvée], 1.3 Identification des utilisateurs, 1.4 Routes importantes, 1.5 Tables — existantes (avec migration) vs. « fantômes » (sans migration), 1.6 Stockage documentaire, 1.7 Relations de données (telles qu'utilisées), LIVRABLE 1 — Cartographie des deux projets
+
+### Community 160 - "Community 160"
+Cohesion: 0.25
+Nodes (8): 4.1 Tables EXISTANTES à réutiliser (ne pas recréer), 4.2 NOUVELLE table `documents_clients` — référentiel central [RECO], 4.3 NOUVELLE table `notifications` [RECO], 4.4 NOUVELLE table `reglements_cheques` [RECO] (processus chèque + décharge), 4.5 Extension de `paiements` (suivi hors-ligne, PAS de recréation) [RECO], 4.6 `contrats` — exploitation du statut (table existante), 4.7 Tables à NE PAS créer, LIVRABLE 4 — Modèle de données
+
+### Community 161 - "Community 161"
+Cohesion: 0.32
+Nodes (6): CERT_PREFIX, dateFr(), MOIS_FR, POST(), preparerCertificat(), supabase
+
+### Community 162 - "Community 162"
+Cohesion: 0.52
+Nodes (4): POST(), buildEmailHtml(), emettreAttestation(), POST()
+
+### Community 163 - "Community 163"
+Cohesion: 0.53
+Nodes (5): CATEGORIES, cleanName(), j(), POST(), validateFile()
+
+### Community 164 - "Community 164"
+Cohesion: 0.33
+Nodes (6): 3.1 Principe, 3.2 Le point clé : produire des PDF stockables, 3.3 Schéma Mermaid (flux & composants), 3.4 Gestion des utilisateurs et droits, 3.5 Notifications, LIVRABLE 3 — Architecture cible
+
+### Community 165 - "Community 165"
+Cohesion: 0.33
+Nodes (3): metadata, Sector, SECTORS
+
+### Community 166 - "Community 166"
+Cohesion: 0.40
+Nodes (4): Audit technique & architecture cible — Espace client GSE / Phyto-Bénin, LIVRABLE 2 — Diagnostic de l'existant (par fonctionnalité demandée), LIVRABLE 5 — Matrice des droits, Préambule — méthode & portée de la vérification
+
+### Community 167 - "Community 167"
+Cohesion: 0.40
+Nodes (5): Architecture recommandée, Décisions à prendre avant de coder, LIVRABLE 8 — Recommandation finale, Points nécessitant une vérification humaine / non confirmables depuis le dépôt, Premier lot recommandé (go/no-go)
+
+### Community 168 - "Community 168"
+Cohesion: 0.83
+Nodes (3): creerBrouillonDevis(), findAuthUserId(), POST()
+
+### Community 169 - "Community 169"
+Cohesion: 1.00
+Nodes (3): lis(), parse_hotellerie(), strip()
+
+### Community 170 - "Community 170"
+Cohesion: 0.12
+Nodes (3): TYPES, ROLES_RESTREINTS, STATUTS
+
+### Community 171 - "Community 171"
+Cohesion: 0.27
+Nodes (5): mails, __config(), freshLog(), __log, scenario
+
+### Community 173 - "Community 173"
+Cohesion: 0.52
+Nodes (6): envoyerEmailAcces(), estBanni(), genererLienRecovery(), journaliser(), mapAuthUsers(), POST()
+
+### Community 179 - "Community 179"
+Cohesion: 0.12
+Nodes (11): Media, chip, chipOn, inp, NIVEAUX_CONSO, NIVEAUX_INFEST, NUISIBLES, PRODUITS_CATS (+3 more)
+
+### Community 180 - "Community 180"
+Cohesion: 0.32
+Nodes (12): SectionClientsDevis(), db(), ficheDocHtml(), GET(), nomFichierPdf(), passageFromToken(), POST(), renderPdf() (+4 more)
+
+### Community 181 - "Community 181"
+Cohesion: 0.47
+Nodes (9): chk(), esc(), hdr(), imgData(), nivLabel(), pageFicheControle(), pageFichePassage(), pick() (+1 more)
+
+### Community 182 - "Community 182"
+Cohesion: 0.33
+Nodes (4): CAT_LABEL, CATS, EMPTY, STATUT
+
+### Community 184 - "Community 184"
+Cohesion: 0.80
+Nodes (3): clientMatchesQuery(), norm(), normTel()
+
+### Community 185 - "Community 185"
+Cohesion: 0.67
+Nodes (4): formatEtiquettes(), mergeEtiquettes(), parseEtiquettes(), r
+
 ## Knowledge Gaps
-- **707 isolated node(s):** `allow`, `deny`, `ask`, `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, `plansDirectory` (+702 more)
+- **868 isolated node(s):** `allow`, `deny`, `ask`, `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, `plansDirectory` (+863 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **43 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **49 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `C` connect `Community 3` to `Community 108`?**
-  _High betweenness centrality (0.014) - this node is a cross-community bridge._
+- **Why does `C` connect `Community 3` to `Community 184`?**
+  _High betweenness centrality (0.008) - this node is a cross-community bridge._
 - **Why does `SectionRecrutement()` connect `Community 100` to `Community 108`?**
-  _High betweenness centrality (0.009) - this node is a cross-community bridge._
+  _High betweenness centrality (0.007) - this node is a cross-community bridge._
 - **What connects `allow`, `deny`, `ask` to the rest of the system?**
-  _707 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _868 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Community 0` be split into smaller, more focused modules?**
   _Cohesion score 0.1111111111111111 - nodes in this community are weakly interconnected._
 - **Should `Community 1` be split into smaller, more focused modules?**
@@ -564,4 +720,4 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `Community 2` be split into smaller, more focused modules?**
   _Cohesion score 0.1 - nodes in this community are weakly interconnected._
 - **Should `Community 3` be split into smaller, more focused modules?**
-  _Cohesion score 0.06236786469344609 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05990338164251208 - nodes in this community are weakly interconnected._

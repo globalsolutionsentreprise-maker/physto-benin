@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import crypto from "crypto"
 import { createClient } from "@supabase/supabase-js"
-import { offresContrat } from "@/lib/contrat-analyse.mjs"
+import { offresContrat, libelleFrequence, echeancesParPeriode } from "@/lib/contrat-analyse.mjs"
 import { appendEnglishPage, CONTRAT_EN } from "@/lib/doc-bilingue"
 import { verifyAdminWrite } from "@/lib/verify-admin"
 
@@ -205,19 +205,22 @@ export async function GET(req) {
       return `<li>${esc(text)}</li>`
     }
 
+    // Cadence déduite de l'intervalle réel (durée / passages), valable aussi
+    // pour les contrats de moins de 12 mois (ex. 6 passages sur 6 mois = mensuelle).
     function frequenceLabel() {
-      if (passages === 1) return "(annuelle)"
-      if (passages === 2) return "(semestrielle)"
-      if (passages === 3) return "(quadrimestrielle)"
-      if (passages === 4) return "(trimestrielle)"
-      if (passages === 6) return "(bimestrielle)"
-      if (passages === 12) return "(mensuelle)"
-      return `(× ${passages}/an)`
+      const lib = libelleFrequence(duree, passages)
+      return lib && lib !== "sur mesure" ? `(${lib})` : `(× ${passages} sur ${duree} mois)`
     }
 
-    const periodicite        = passages <= 1 ? "an"      : passages === 2 ? "semestre" : passages >= 12 ? "mois" : "trimestre"
-    const periodiciteEnCours = passages <= 1 ? "d'année" : `de ${passages === 2 ? "semestre" : passages >= 12 ? "mois" : "trimestre"}`
-    const periodiciteRestants = passages <= 1 ? "les années restantes" : `les ${periodicite}s restants`
+    // Compteur de passages affiché : « / an » seulement pour un contrat annuel,
+    // sinon « sur N mois » (sinon un contrat de 6 mois annoncerait « × 6 / an »).
+    const surPeriode = duree === 12 ? "/ an" : `sur ${duree} mois`
+
+    // Périodicité des échéances = celle du PAIEMENT (preavis, résiliation),
+    // indépendante du nombre de passages.
+    const periodicite        = paiement === "annuel" ? "an" : paiement === "semestriel" ? "semestre" : paiement === "mensuel" ? "mois" : "trimestre"
+    const periodiciteEnCours = periodicite === "an" ? "d'année" : `de ${periodicite}`
+    const periodiciteRestants = periodicite === "an" ? "les années restantes" : `les ${periodicite}s restants`
 
     function paiementArticle() {
       if (paiement === "mensuel") return `
@@ -259,15 +262,15 @@ export async function GET(req) {
     }
 
     function paiementMontant() {
-      if (paiement === "mensuel") return `${Math.round(prixAnnuel / 12).toLocaleString("fr-FR")} FCFA / mois`
       if (paiement === "annuel") return `${prixAnnuel.toLocaleString("fr-FR")} FCFA (règlement unique)`
-      if (paiement === "semestriel") return `${Math.round(prixAnnuel / 2).toLocaleString("fr-FR")} FCFA / semestre`
-      return `${prixTrim.toLocaleString("fr-FR")} FCFA / trimestre`
+      const unit = paiement === "mensuel" ? "mois" : paiement === "semestriel" ? "semestre" : "trimestre"
+      // Prix total réparti sur le nombre réel d'échéances de la durée (pas /12 en dur).
+      return `${Math.round(prixAnnuel / echeancesParPeriode(duree, paiement)).toLocaleString("fr-FR")} FCFA / ${unit}`
     }
 
     const controleRow = (controles > 0 && aDeratisation) ? `
       <tr>
-        <td>× ${controles} / an<br><small>(mensuel, inter-passage)</small></td>
+        <td>× ${controles} ${surPeriode}<br><small>(mensuel, inter-passage)</small></td>
         <td>Contrôle des stations à rongeurs</td>
         <td>
           · Vérification état et consommation des appâts<br>
@@ -380,7 +383,7 @@ ul.clauses li { margin-bottom: 5px; font-size: 12px; line-height: 1.55; }
     </div>
     <img src="/logo-gse.png" alt="GSE" style="width:56px;height:56px;object-fit:contain;border-radius:4px;background:#fff;padding:3px">
     <div class="hdr-right">
-      <div class="title">${engagementMois >= 24 ? "Contrat d'entretien pluriannuel" : "Contrat d'entretien annuel"}</div>
+      <div class="title">${engagementMois >= 24 ? "Contrat d'entretien pluriannuel" : (engagementMois < 12 ? `Contrat d'entretien · ${engagementMois} mois` : "Contrat d'entretien annuel")}</div>
       <div class="ref">Réf. ${esc(contratRef)}</div>
     </div>
   </div>
@@ -418,7 +421,7 @@ ul.clauses li { margin-bottom: 5px; font-size: 12px; line-height: 1.55; }
     </div>
 
     ${artTitle("Article 2 · Objet du contrat")}
-    <p class="art-text">Le présent contrat a pour objet la réalisation par GSE d'un programme annuel d'entretien sanitaire conformément aux recommandations du rapport de visite technique et dans le respect de la loi 91-004 du 11 Février 1991 portant réglementation Phytosanitaire en République du Bénin.</p>
+    <p class="art-text">Le présent contrat a pour objet la réalisation par GSE d'un ${engagementMois >= 12 ? "programme annuel d'entretien sanitaire" : `programme d'entretien sanitaire sur ${engagementMois} mois`} conformément aux recommandations du rapport de visite technique et dans le respect de la loi 91-004 du 11 Février 1991 portant réglementation Phytosanitaire en République du Bénin.</p>
 
     ${artTitle(`Article 3 · Prestations incluses (${esc(formule)})`)}
     <table class="services">
@@ -431,7 +434,7 @@ ul.clauses li { margin-bottom: 5px; font-size: 12px; line-height: 1.55; }
       </thead>
       <tbody>
         <tr>
-          <td>× ${passages} / an<br><small>${frequenceLabel()}</small></td>
+          <td>× ${passages} ${surPeriode}<br><small>${frequenceLabel()}</small></td>
           <td>${esc(prestationLabel)}</td>
           <td>
             ${detailInterv}
@@ -439,10 +442,10 @@ ul.clauses li { margin-bottom: 5px; font-size: 12px; line-height: 1.55; }
         </tr>
         ${controleRow}
         <tr>
-          <td>× 1 / an<br><small>(fin de contrat)</small></td>
-          <td>Audit de conformité sanitaire annuel</td>
+          <td>× 1<br><small>(fin de contrat)</small></td>
+          <td>${duree < 12 ? "Bilan de conformité sanitaire" : "Audit de conformité sanitaire annuel"}</td>
           <td>
-            · Bilan complet du plan IPM sur 12 mois<br>
+            · Bilan complet du plan IPM sur ${duree} mois<br>
             · Rapport écrit utilisable lors de contrôles sanitaires officiels
           </td>
         </tr>
@@ -546,7 +549,7 @@ ul.clauses li { margin-bottom: 5px; font-size: 12px; line-height: 1.55; }
       ${li("Réaliser les interventions aux dates convenues par des techniciens certifiés.")}
       ${li("Utiliser exclusivement des produits homologués par l'État du Bénin.")}
       ${li(`Remettre une fiche de passage + attestation après chaque intervention ${frequenceLabel().replace(/[()]/g, "").trim()}.`)}
-      ${li("Transmettre le rapport d'audit annuel au plus tard 15 jours après la dernière intervention.")}
+      ${li(`Transmettre le ${duree < 12 ? "bilan de fin de programme" : "rapport d'audit annuel"} au plus tard 15 jours après la dernière intervention.`)}
     </ul>
     <div class="sub-title">8.2 &nbsp; Obligations du Client</div>
     <ul class="clauses">
@@ -560,7 +563,7 @@ ul.clauses li { margin-bottom: 5px; font-size: 12px; line-height: 1.55; }
     <p class="art-text">GSE ne saurait être tenu responsable des recontaminations résultant du non-respect par le Client des recommandations d'hygiène transmises. Le rapport de visite technique GSE fait foi en cas de litige.</p>
 
     ${artTitle("Article 10 · Révision tarifaire")}
-    <p class="art-text">Le tarif annuel peut être révisé à chaque renouvellement sur notification écrite 30 jours avant l'échéance.</p>
+    <p class="art-text">Le tarif peut être révisé à chaque renouvellement sur notification écrite 30 jours avant l'échéance.</p>
 
     <div class="sigs">
       <div class="sig-box">

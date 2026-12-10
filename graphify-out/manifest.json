@@ -10,18 +10,18 @@
     "semantic_hash": ""
   },
   ".claude/settings.local.json": {
-    "mtime": 1794679131.870266,
-    "ast_hash": "03bfdddca174902bb49f984c7a43cf8a",
+    "mtime": 1796312813.3050456,
+    "ast_hash": "12385acd4d0c9775c28505b2803972f2",
     "semantic_hash": ""
   },
   "app/admin/page.js": {
-    "mtime": 1795987786.651886,
-    "ast_hash": "717ac7203cc1e0077a966c455d14375f",
+    "mtime": 1796891454.257813,
+    "ast_hash": "e077c05b629047945139630002008ada",
     "semantic_hash": ""
   },
   "app/api/admin-auth/route.js": {
-    "mtime": 1794006145.12653,
-    "ast_hash": "5acfacf301fdc006632cbae9b8a8ae94",
+    "mtime": 1796296710.2286246,
+    "ast_hash": "13fafba574754549e02e6055af8bd873",
     "semantic_hash": ""
   },
   "app/api/analyze-contract/route.js": {
@@ -55,8 +55,8 @@
     "semantic_hash": ""
   },
   "app/api/generate-contract/route.js": {
-    "mtime": 1794005644.736157,
-    "ast_hash": "a19fa4417fa9f39a43c33df86165e543",
+    "mtime": 1796891450.9031777,
+    "ast_hash": "1c6567e28ec203fbe69c23c93ad12bb1",
     "semantic_hash": ""
   },
   "app/api/meteo-cotonou/route.js": {
@@ -169,29 +169,24 @@
     "ast_hash": "2db161633b36feaa8cf0b7a5a161ba0e",
     "semantic_hash": ""
   },
-  "app/page.tsx": {
-    "mtime": 1795541812.5213962,
-    "ast_hash": "72e37057f3d1d290afcd15e6318781c6",
-    "semantic_hash": ""
-  },
   "app/qui-sommes-nous/page.tsx": {
     "mtime": 1795038435.2380106,
     "ast_hash": "eae763592ce676e76f8a2457e40a9d77",
     "semantic_hash": ""
   },
   "app/services/[slug]/page.tsx": {
-    "mtime": 1792589960.4258122,
-    "ast_hash": "ae399c1796db78c7d8abbbe2d5f2ee27",
+    "mtime": 1796652247.1919372,
+    "ast_hash": "8cca277b352b1e567c166ea791f4c0ca",
     "semantic_hash": ""
   },
   "app/services/page.tsx": {
-    "mtime": 1783611056.2535386,
+    "mtime": 1796652262.2219622,
     "ast_hash": "ed42ff7aef55b5810848532025efa984",
     "semantic_hash": ""
   },
   "app/sitemap.ts": {
-    "mtime": 1791674230.7054594,
-    "ast_hash": "2d0176e2b369be4ffec967e7fa0f44a9",
+    "mtime": 1796652253.0044553,
+    "ast_hash": "2ca29bd6be8940235b26d0255c4c0369",
     "semantic_hash": ""
   },
   "app/verifier/[token]/page.tsx": {
@@ -252,201 +247,6 @@
   "supabase/.temp/linked-project.json": {
     "mtime": 1777748770.414637,
     "ast_hash": "2778ad56a99af0a3129da6f95d6debe7",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260507_devis_modalites_paiement.sql": {
-    "mtime": 1778161654.732468,
-    "ast_hash": "ee9e9130e009d28fed60c5e1f0bf3f84",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260511_devis_superficie_prix_m2.sql": {
-    "mtime": 1778496023.66178,
-    "ast_hash": "ad7f3349435088589eb1608c45f2e0c7",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260520_clients_email_nullable.sql": {
-    "mtime": 1779283535.4645839,
-    "ast_hash": "9c1f5e0f5763669350db09972fc7ce72",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260524_fiches_passage.sql": {
-    "mtime": 1779641273.211513,
-    "ast_hash": "6c0e3bece5ff10891c59786c59807604",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260525_certificats_et_envoye.sql": {
-    "mtime": 1779642451.5236382,
-    "ast_hash": "5fde0311c3317ffb4f078b001039b7b6",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260526_certificats_form_data.sql": {
-    "mtime": 1779657749.4887002,
-    "ast_hash": "2cf45e83b9a9f38b0ef7e7ad7285c37a",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260527_crm_fields.sql": {
-    "mtime": 1779668941.3736022,
-    "ast_hash": "3eb8ff18ec41e68bf6d7b5df558ccfa2",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260528_crm_contrats_recurrents.sql": {
-    "mtime": 1779804452.422824,
-    "ast_hash": "c83638f522c5a8914c004d6efcfebffb",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260529_rh_personnel.sql": {
-    "mtime": 1779805546.8612459,
-    "ast_hash": "c8252fdec015ab1daade236edfb91169",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260530_depenses_categories.sql": {
-    "mtime": 1779819770.5443218,
-    "ast_hash": "313c72de412144fe4b7a7930a07b6b1e",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260531_interventions_montant_prestataire.sql": {
-    "mtime": 1779819590.4896708,
-    "ast_hash": "d1c385da468a97fec4a25bb867271dca",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260532_depenses_devis.sql": {
-    "mtime": 1779908596.342021,
-    "ast_hash": "19d3de4527633d928027f9ab6765f60d",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260533_devis_parcours.sql": {
-    "mtime": 1779957020.4130743,
-    "ast_hash": "58922ee66df02722931b4327fa33ab9e",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260534_rapports_visite_intervention.sql": {
-    "mtime": 1779959682.747057,
-    "ast_hash": "abc00736db8b986ab6f88e42dea3bb5e",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260535_rapports_notes_photos.sql": {
-    "mtime": 1779960206.538276,
-    "ast_hash": "d63fd4c6da5db2c6f903708d5982823e",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260536_rapports_dates_proposees.sql": {
-    "mtime": 1779973663.0303414,
-    "ast_hash": "e216cca55fefa999ced64c7e361e58bc",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260537_fiches_passage_devis_id.sql": {
-    "mtime": 1779976888.0631938,
-    "ast_hash": "8fda9502b002a699bb6c0f7b60f862b2",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260538_contrats.sql": {
-    "mtime": 1780062782.449021,
-    "ast_hash": "29a695d5e5d5fcc65e578f83a7bcf49a",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260539_contrats_params.sql": {
-    "mtime": 1780063741.8319852,
-    "ast_hash": "ee20a566dbc8a90f3e3e97cdd7478b37",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260540_certificats_type_double.sql": {
-    "mtime": 1780315360.6334739,
-    "ast_hash": "4601df98821e0b9cff2e14f4a2d4656f",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260541_stock_produits.sql": {
-    "mtime": 1780321834.4292147,
-    "ast_hash": "b5195889689fa6620762c9d7ecb46f64",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260542_stock_mouvements.sql": {
-    "mtime": 1780322124.1876645,
-    "ast_hash": "12748289dd421f609238e8a095656e31",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260543_interventions_type_passage.sql": {
-    "mtime": 1780327938.6126957,
-    "ast_hash": "dade97ea8e0ead2dd98bc04bdb75c315",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260544_admin_acces_journal.sql": {
-    "mtime": 1780329575.1560102,
-    "ast_hash": "566e331ff2655df690730900f6742dbe",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260602_enable_rls_all_tables.sql": {
-    "mtime": 1780429458.5650783,
-    "ast_hash": "5cddb023acd068908445c54e4baf7f60",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260603_enable_rls_tables_sans_migration.sql": {
-    "mtime": 1780429906.348892,
-    "ast_hash": "7c2a35b703fd15ee0a0f32737cd79714",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260604010000_devis_prix_par_prestation.sql": {
-    "mtime": 1780583814.835827,
-    "ast_hash": "e8c90955c0942c8170712f021251abcb",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260604010001_clients_ifu_rccm.sql": {
-    "mtime": 1780570564.0222049,
-    "ast_hash": "df7f7083d4f044bab85fbead8d6223f7",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260604010002_devis_remise_montant_brut.sql": {
-    "mtime": 1780572643.3411336,
-    "ast_hash": "28b242b9c946325ddaba35c17fd049b1",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260604010003_rls_policies.sql": {
-    "mtime": 1780430750.0801847,
-    "ast_hash": "84fd5d6c3c328e0cd4d7f60188b23d5a",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260605010001_rls_rh_policies.sql": {
-    "mtime": 1780675433.4099464,
-    "ast_hash": "4580480d40249f7a5f14e935ff6e68fe",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260605150000_prono_wc2026.sql": {
-    "mtime": 1780686013.031823,
-    "ast_hash": "e01d8195fc085515da67d750304eb70b",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260605160000_prono_unique_whatsapp.sql": {
-    "mtime": 1780689927.983507,
-    "ast_hash": "4a3f605f93147d5eed5ec40f441ff2f0",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260609000000_leads_remise_bienvenue.sql": {
-    "mtime": 1781001719.5934753,
-    "ast_hash": "b9b40c835c0b4c3827b4c1ec7764f05a",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260609010000_rls_insert_clients_devis.sql": {
-    "mtime": 1781013173.1617887,
-    "ast_hash": "1d9a4d8b763536ef9a5d53c8178b31d0",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260610120000_whatsapp_conversations.sql": {
-    "mtime": 1781045398.5362072,
-    "ast_hash": "4fe32b9186f012231e2cfacb276a7ba6",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260616120000_newsletter_subscribers.sql": {
-    "mtime": 1781607092.1294622,
-    "ast_hash": "a5bebbb88605f4ac25220a7e6b2161ca",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260617000000_rls_leads_whatsapp.sql": {
-    "mtime": 1781696268.0868278,
-    "ast_hash": "7fd2163a022352224a4311f934152e1b",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260621000000_add_superficie_par_prestation.sql": {
-    "mtime": 1782071582.0456483,
-    "ast_hash": "6131dcbd67d87339fe6325338e1e02e0",
     "semantic_hash": ""
   },
   "tsconfig.json": {
@@ -570,8 +370,8 @@
     "semantic_hash": ""
   },
   "tasks/lessons.md": {
-    "mtime": 1795521284.121487,
-    "ast_hash": "d8368bf340e3f3b6104496346da5dafe",
+    "mtime": 1796815778.0966816,
+    "ast_hash": "95c5a0345c71d7e1bb1d3d6a41d14d40",
     "semantic_hash": ""
   },
   "tasks/plan-crm-unification.md": {
@@ -714,21 +514,6 @@
     "ast_hash": "8a1eb57d8be7c190b861718a2c320471",
     "semantic_hash": ""
   },
-  "supabase/migrations/20260711000000_backfill_crm_statut_null.sql": {
-    "mtime": 1783721193.009801,
-    "ast_hash": "b7ee6f2381b7f0610b703a9b9c554ae6",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260711010000_fix_generate_devis_numero_unique.sql": {
-    "mtime": 1783722144.3439622,
-    "ast_hash": "5afda42e9268eb9a2b16ce52ffadc0ae",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260711020000_devis_lignes.sql": {
-    "mtime": 1783770189.9312012,
-    "ast_hash": "55c71743a828152737e0a04089dafce2",
-    "semantic_hash": ""
-  },
   ".superpowers/sdd/task-4-brief.md": {
     "mtime": 1784417463.6011848,
     "ast_hash": "6997816b2b662a68c8d4fe4b66150815",
@@ -769,24 +554,19 @@
     "ast_hash": "2afa9f8896383bb0995c7cdb95648130",
     "semantic_hash": ""
   },
-  "supabase/migrations/20260711030000_devis_etape.sql": {
-    "mtime": 1783773349.9844186,
-    "ast_hash": "cd960d6a737c894ab9ceba1eeb51384a",
-    "semantic_hash": ""
-  },
   "docs/superpowers/specs/2026-07-11-pipeline-etape-unifie-design.md": {
     "mtime": 1783773230.186196,
     "ast_hash": "d328517d8579c07f76e0cdec7a4dfd93",
     "semantic_hash": ""
   },
   "lib/contrat-analyse.mjs": {
-    "mtime": 1791834659.6220815,
-    "ast_hash": "2f8acb34b16a6f61678bf83bbb9a7215",
+    "mtime": 1796891402.9965255,
+    "ast_hash": "3c6bf5cd5b2f8420fc14a13cf6592833",
     "semantic_hash": ""
   },
   "lib/contrat-analyse.test.mjs": {
-    "mtime": 1791242377.5967193,
-    "ast_hash": "843a90779924157009c5331929f83a2c",
+    "mtime": 1796891471.586126,
+    "ast_hash": "92388f547866c01b14e80f3a262bae3e",
     "semantic_hash": ""
   },
   ".superpowers/sdd/final-fix-report.md": {
@@ -839,16 +619,6 @@
     "ast_hash": "6b34a14bfba07f12ddd3596008c34734",
     "semantic_hash": ""
   },
-  "supabase/migrations/20260711040000_interventions_personnel_ids.sql": {
-    "mtime": 1786803318.2754369,
-    "ast_hash": "cae2f70d794f1d6a62a3a22d5032568e",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260711050000_certificats_intervention_id.sql": {
-    "mtime": 1786828741.9980545,
-    "ast_hash": "48146ab0f51adf7f9e64e76a46fe756f",
-    "semantic_hash": ""
-  },
   ".claude/RESUME.md": {
     "mtime": 1787494207.3537216,
     "ast_hash": "6116edf237b9b570554a3baa251bf36f",
@@ -879,21 +649,6 @@
     "ast_hash": "fcda3f083fb3b4a36ff426491bfdf98a",
     "semantic_hash": ""
   },
-  "supabase/migrations/20260817000000_recrutement.sql": {
-    "mtime": 1786985199.5620384,
-    "ast_hash": "a4316187a9139fa4eb69d689f11ba885",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260817010000_offres_annonce_complete.sql": {
-    "mtime": 1787000585.8564808,
-    "ast_hash": "0898b3f9dc78682568aee741be406db8",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260824120000_devis_etablissement.sql": {
-    "mtime": 1787590616.0152621,
-    "ast_hash": "dddb8a6ad2c766021ef766b36df5d225",
-    "semantic_hash": ""
-  },
   "tasks/lessons-archive.md": {
     "mtime": 1788702844.4244528,
     "ast_hash": "e849c3fc170db74c1b758d1673a62d3c",
@@ -904,34 +659,24 @@
     "ast_hash": "76fbff1e5342f06a30649849c99e4e4a",
     "semantic_hash": ""
   },
-  "supabase/migrations/20260907000000_admin_journal_devis_id.sql": {
-    "mtime": 1788780549.926262,
-    "ast_hash": "73329698bc654e3ada24253e9f77d124",
-    "semantic_hash": ""
-  },
   "app/components/WhatsAppFloat.tsx": {
     "mtime": 1792405036.0708659,
     "ast_hash": "b247c74e261709ef836daffa25250d10",
     "semantic_hash": ""
   },
   "app/nuisibles/[slug]/page.tsx": {
-    "mtime": 1792589960.415999,
-    "ast_hash": "c60760bfcc96b8e43aa76aca6a493dd7",
+    "mtime": 1796651978.3469048,
+    "ast_hash": "c78813580d891f945c524032d8ce99cb",
     "semantic_hash": ""
   },
   "app/nuisibles/data.ts": {
-    "mtime": 1788867335.3498204,
-    "ast_hash": "6e4aaef4f7f47aab5a5439165e2892b5",
+    "mtime": 1796651966.4423728,
+    "ast_hash": "993be561a89dd5074b821234c1536e7c",
     "semantic_hash": ""
   },
   "app/nuisibles/page.tsx": {
     "mtime": 1788867398.6349783,
     "ast_hash": "16a1c52a2b4cf93e0ec8a29724a93420",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260907010000_leads_motif.sql": {
-    "mtime": 1788784046.0346413,
-    "ast_hash": "f7d65b567193dcfbbfaac84fa6994196",
     "semantic_hash": ""
   },
   "app/admin/prospection/page.js": {
@@ -940,13 +685,8 @@
     "semantic_hash": ""
   },
   "app/api/prospection/route.js": {
-    "mtime": 1794005292.0462484,
-    "ast_hash": "1d73bc735c3f116e455b1f14312a8fd6",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260914120000_prospects.sql": {
-    "mtime": 1789417049.1793442,
-    "ast_hash": "c1b3d48ae1a0a64bf03c7db5da771f15",
+    "mtime": 1796296524.6223342,
+    "ast_hash": "48773be88ef8fa7c0f9902aa89b73c48",
     "semantic_hash": ""
   },
   "public/visuels/audit-cliniques-ecoles.jpg": {
@@ -967,26 +707,6 @@
   "public/visuels/audit-stocks-agro.jpg": {
     "mtime": 1789388649.7446976,
     "ast_hash": "ce9ccdf1c7a0153d50bd8d504e0f9b30",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260922120000_charges_fixes.sql": {
-    "mtime": 1790109561.6074936,
-    "ast_hash": "15a16f453c11be72b2696e3ffac48d8d",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260922130000_charges_fixes_date_fin.sql": {
-    "mtime": 1790109852.0700955,
-    "ast_hash": "c66a3e23193c61eb384395c591529c0e",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260925120000_depenses_devis_anti_doublon.sql": {
-    "mtime": 1790363425.3606231,
-    "ast_hash": "933c8a7ca079f86efd2ac53cb6f4594d",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20260925130000_interventions_encaissement.sql": {
-    "mtime": 1790366775.9746985,
-    "ast_hash": "bdfcb1ebcd341cb73bde9e8a38481632",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-09-25-frise-encaissement-contrats.md": {
@@ -1025,8 +745,8 @@
     "semantic_hash": ""
   },
   "public/llms.txt": {
-    "mtime": 1793194540.2023354,
-    "ast_hash": "91c81fead7f7b74ef21af355594967be",
+    "mtime": 1796652891.4674215,
+    "ast_hash": "e6f9501487e491044a25745a0c5e3fbf",
     "semantic_hash": ""
   },
   "app/api/fiche-terrain/route.js": {
@@ -1037,11 +757,6 @@
   "app/fiche/[token]/page.tsx": {
     "mtime": 1793191607.0153542,
     "ast_hash": "670de1a2992a146a19353b7e110f077f",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20261010120000_fiche_terrain.sql": {
-    "mtime": 1791659031.6330402,
-    "ast_hash": "03391322e4b6845a474c2e0bc102dc23",
     "semantic_hash": ""
   },
   "docs/etiquettes-danger-gse.html": {
@@ -1062,16 +777,6 @@
   "app/fiche/layout.tsx": {
     "mtime": 1791670282.3196726,
     "ast_hash": "add86bb169a00632fa4d1c17c282794d",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20261011120000_prospects_contact_whatsapp.sql": {
-    "mtime": 1791712444.602714,
-    "ast_hash": "edfece8cacb56cfbef6fc36a59459002",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20261012120000_fiche_controle.sql": {
-    "mtime": 1791842784.2382207,
-    "ast_hash": "58719df284478056f9d9b17408de1212",
     "semantic_hash": ""
   },
   "public/logo-gse-reverse.png": {
@@ -1144,16 +849,6 @@
     "ast_hash": "dac80362ff52139b569032975bd44b7e",
     "semantic_hash": ""
   },
-  "supabase/migrations/20261018120000_fiche_date_fin.sql": {
-    "mtime": 1792313748.6049638,
-    "ast_hash": "519ac20d1c9e397e0238459d811ad7dc",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20261018130000_fiche_signatures.sql": {
-    "mtime": 1792314789.3499908,
-    "ast_hash": "c2da2c76577dbd1448445f49bf564dca",
-    "semantic_hash": ""
-  },
   "docs/livret-commerces-gse.html": {
     "mtime": 1792591537.9887373,
     "ast_hash": "4dd1b2a65a2e922683c4be79842469a6",
@@ -1175,18 +870,8 @@
     "semantic_hash": ""
   },
   "lib/fiche-html.js": {
-    "mtime": 1793192577.7962632,
-    "ast_hash": "d6db641879270a36c7ab6100d59f168f",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20261018140000_fiche_journees.sql": {
-    "mtime": 1792317773.4683805,
-    "ast_hash": "bf6845be922ad987fe203d8a584e415d",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20261018150000_clients_bilingue.sql": {
-    "mtime": 1792327338.3790104,
-    "ast_hash": "37b5e4d29c7cace6951483167c686926",
+    "mtime": 1796814688.2871656,
+    "ast_hash": "55a63cd722d617cd3b7ba476258fa4b3",
     "semantic_hash": ""
   },
   "app/album/[token]/page.tsx": {
@@ -1204,11 +889,6 @@
     "ast_hash": "36d2a64c8897c59ca9f3a5762a98b6e6",
     "semantic_hash": ""
   },
-  "supabase/migrations/20261019120000_fiche_draft.sql": {
-    "mtime": 1792399396.2359567,
-    "ast_hash": "f49d009a56371854b0fca471cd18b87d",
-    "semantic_hash": ""
-  },
   "app/api/lead-suivi/route.js": {
     "mtime": 1792404686.605195,
     "ast_hash": "892301761c526f7e70127bdb0d67d863",
@@ -1224,19 +904,9 @@
     "ast_hash": "ff35cb94ea7aed9a7f339f458a4e8450",
     "semantic_hash": ""
   },
-  "supabase/migrations/20261019130000_leads_suivi.sql": {
-    "mtime": 1792404383.9836433,
-    "ast_hash": "2cbf0470a91b75f270b89a1bbb3be24e",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20261022120000_clients_type_client.sql": {
-    "mtime": 1792654568.339677,
-    "ast_hash": "57dd07d6465b837d7c9a562c3bb6a4a6",
-    "semantic_hash": ""
-  },
   "lib/verify-admin.js": {
-    "mtime": 1794005016.524171,
-    "ast_hash": "7a58972e8b427c3e2eadf1489c5bff3b",
+    "mtime": 1796296524.6225677,
+    "ast_hash": "0b1c3ac056036654a7cd48533ff5a0c6",
     "semantic_hash": ""
   },
   "tasks/audit-ecc-2026-10.md": {
@@ -1249,19 +919,9 @@
     "ast_hash": "6ff925ab22c5f4a0a851e803cb8df3aa",
     "semantic_hash": ""
   },
-  "supabase/migrations/20261028120000_rls_hardening.sql": {
-    "mtime": 1793191824.188336,
-    "ast_hash": "4a156faf4aeb8b25f362093f7c301635",
-    "semantic_hash": ""
-  },
   "app/services/layout.tsx": {
     "mtime": 1793194043.6743317,
     "ast_hash": "c72d2ce6d41c86d914b450a8e5077730",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20261028130000_indexes.sql": {
-    "mtime": 1793195078.8002234,
-    "ast_hash": "ec67870e6f4365f7e6884dec8b8101fc",
     "semantic_hash": ""
   },
   "app/admin/DocumentsClient.js": {
@@ -1434,41 +1094,6 @@
     "ast_hash": "ebc240b58b3352b1ab79c2202064b0be",
     "semantic_hash": ""
   },
-  "supabase/migrations/20261107120000_rls_role_admin.sql": {
-    "mtime": 1794007279.0200036,
-    "ast_hash": "a2f2b16732e1a2bbc98df72f7dfacb1d",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20261107130000_rls_drop_permissive.sql": {
-    "mtime": 1794038440.9013736,
-    "ast_hash": "236010675e53291c2559ed1c9087cf6e",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20261107140000_paiements_unique_active.sql": {
-    "mtime": 1794062999.682544,
-    "ast_hash": "2b0f80ba8e024cdb6c5c374f0e31d5f9",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20261108120000_paiements_hors_site.sql": {
-    "mtime": 1794098234.2513223,
-    "ast_hash": "a3e3db6e37065adfdeaa24507c67b0a1",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20261108130000_justificatifs_bucket.sql": {
-    "mtime": 1794099626.5384545,
-    "ast_hash": "68d80d499e4dde499625c4f2c1874801",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20261109120000_rpc_transactionnelles.sql": {
-    "mtime": 1794258917.783121,
-    "ast_hash": "da9ef290beac777f1eeef922323ea825",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20261110120000_documents_espace_client.sql": {
-    "mtime": 1794349342.0108027,
-    "ast_hash": "d16c7747d00f1b701eef6df62e97224b",
-    "semantic_hash": ""
-  },
   "supabase/tests/rls_corrective.test.sql": {
     "mtime": 1794038615.731608,
     "ast_hash": "31eec21dbce7d3468bfc8b9784ca0a5e",
@@ -1525,13 +1150,8 @@
     "semantic_hash": ""
   },
   "app/espace-client/reset-password/page.tsx": {
-    "mtime": 1795093545.5027232,
-    "ast_hash": "18a657731d5aa05291c530e1c784c8d1",
-    "semantic_hash": ""
-  },
-  "supabase/migrations/20261124000000_remise_bienvenue_5pct.sql": {
-    "mtime": 1795541847.5681834,
-    "ast_hash": "df79f5cdac155fd8cb848e23d890f7e4",
+    "mtime": 1796656582.782604,
+    "ast_hash": "8f25c324aa53aa0e41cac8268164e352",
     "semantic_hash": ""
   },
   "tasks/mission-8-quinquies/MISSION_8_QUINQUIES_SQL_PROPRIETAIRE.sql": {
@@ -1622,6 +1242,501 @@
   "tasks/mission-9-securite-finalisation/6_RAPPORT_FINAL_SECURITE.md": {
     "mtime": 1795113822.0613236,
     "ast_hash": "b8721aeef279a343f3194196ef1890cc",
+    "semantic_hash": ""
+  },
+  "app/(home)/layout.tsx": {
+    "mtime": 1796199968.4206765,
+    "ast_hash": "0234afdb027c5a4210e9f55236a7206a",
+    "semantic_hash": ""
+  },
+  "app/(home)/page.tsx": {
+    "mtime": 1796199962.8594196,
+    "ast_hash": "a2df53ee227650a59ed0a66ce5340d17",
+    "semantic_hash": ""
+  },
+  "app/admin/activation/page.tsx": {
+    "mtime": 1796296699.8089318,
+    "ast_hash": "f70f0d64f47d404f071d04cae7a8d07a",
+    "semantic_hash": ""
+  },
+  "app/secteurs/[slug]/page.tsx": {
+    "mtime": 1796201148.0217834,
+    "ast_hash": "3dbd9b68b8873ed69d65a9cee2d00bd5",
+    "semantic_hash": ""
+  },
+  "app/secteurs/page.tsx": {
+    "mtime": 1796201173.4057703,
+    "ast_hash": "c81bb131f87cafbe1e10a82088b6ed11",
+    "semantic_hash": ""
+  },
+  "app/secteurs/sectors.json": {
+    "mtime": 1796651874.7718863,
+    "ast_hash": "b91e3cd4398b2437cd6f9c895107d4ea",
+    "semantic_hash": ""
+  },
+  "docs/gen_sectors.py": {
+    "mtime": 1796201072.8144917,
+    "ast_hash": "c185390c003ad22c1ca48417071632a0",
+    "semantic_hash": ""
+  },
+  "scripts/db-verify.sh": {
+    "mtime": 1796312686.0594108,
+    "ast_hash": "1144ca69530a0c51ff1e8b57908875eb",
+    "semantic_hash": ""
+  },
+  "scripts/restore-drill.sh": {
+    "mtime": 1796314264.7020175,
+    "ast_hash": "e7c59ae70001f37ae26f0190ab2e7f38",
+    "semantic_hash": ""
+  },
+  "supabase/migrations/00000000000000_baseline_schema_complet.sql": {
+    "mtime": 1796312686.060149,
+    "ast_hash": "9aa9d08e6c099e5b8cf8df03b1313ca2",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260507_devis_modalites_paiement.sql": {
+    "mtime": 1796312686.0603285,
+    "ast_hash": "ee9e9130e009d28fed60c5e1f0bf3f84",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260511_devis_superficie_prix_m2.sql": {
+    "mtime": 1796312686.0604367,
+    "ast_hash": "ad7f3349435088589eb1608c45f2e0c7",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260520_clients_email_nullable.sql": {
+    "mtime": 1796312686.0605404,
+    "ast_hash": "9c1f5e0f5763669350db09972fc7ce72",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260524_fiches_passage.sql": {
+    "mtime": 1796312686.0606496,
+    "ast_hash": "6c0e3bece5ff10891c59786c59807604",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260525_certificats_et_envoye.sql": {
+    "mtime": 1796312686.0607612,
+    "ast_hash": "5fde0311c3317ffb4f078b001039b7b6",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260526_certificats_form_data.sql": {
+    "mtime": 1796312686.0608556,
+    "ast_hash": "2cf45e83b9a9f38b0ef7e7ad7285c37a",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260527_crm_fields.sql": {
+    "mtime": 1796312686.0609584,
+    "ast_hash": "3eb8ff18ec41e68bf6d7b5df558ccfa2",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260528_crm_contrats_recurrents.sql": {
+    "mtime": 1796312686.061067,
+    "ast_hash": "c83638f522c5a8914c004d6efcfebffb",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260529_rh_personnel.sql": {
+    "mtime": 1796312686.0611823,
+    "ast_hash": "c8252fdec015ab1daade236edfb91169",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260530_depenses_categories.sql": {
+    "mtime": 1796312686.0612814,
+    "ast_hash": "313c72de412144fe4b7a7930a07b6b1e",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260531_interventions_montant_prestataire.sql": {
+    "mtime": 1796312686.0613778,
+    "ast_hash": "d1c385da468a97fec4a25bb867271dca",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260532_depenses_devis.sql": {
+    "mtime": 1796312686.0614736,
+    "ast_hash": "19d3de4527633d928027f9ab6765f60d",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260533_devis_parcours.sql": {
+    "mtime": 1796312686.0615652,
+    "ast_hash": "58922ee66df02722931b4327fa33ab9e",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260534_rapports_visite_intervention.sql": {
+    "mtime": 1796312686.0616667,
+    "ast_hash": "abc00736db8b986ab6f88e42dea3bb5e",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260535_rapports_notes_photos.sql": {
+    "mtime": 1796312686.0618155,
+    "ast_hash": "d63fd4c6da5db2c6f903708d5982823e",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260536_rapports_dates_proposees.sql": {
+    "mtime": 1796312686.0619373,
+    "ast_hash": "e216cca55fefa999ced64c7e361e58bc",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260537_fiches_passage_devis_id.sql": {
+    "mtime": 1796312686.062055,
+    "ast_hash": "8fda9502b002a699bb6c0f7b60f862b2",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260538_contrats.sql": {
+    "mtime": 1796312686.0621946,
+    "ast_hash": "29a695d5e5d5fcc65e578f83a7bcf49a",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260539_contrats_params.sql": {
+    "mtime": 1796312686.062317,
+    "ast_hash": "ee20a566dbc8a90f3e3e97cdd7478b37",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260540_certificats_type_double.sql": {
+    "mtime": 1796312686.0624192,
+    "ast_hash": "4601df98821e0b9cff2e14f4a2d4656f",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260541_stock_produits.sql": {
+    "mtime": 1796312686.0625143,
+    "ast_hash": "b5195889689fa6620762c9d7ecb46f64",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260542_stock_mouvements.sql": {
+    "mtime": 1796312686.0626078,
+    "ast_hash": "12748289dd421f609238e8a095656e31",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260543_interventions_type_passage.sql": {
+    "mtime": 1796312686.0627015,
+    "ast_hash": "dade97ea8e0ead2dd98bc04bdb75c315",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260544_admin_acces_journal.sql": {
+    "mtime": 1796312686.062804,
+    "ast_hash": "566e331ff2655df690730900f6742dbe",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260602_enable_rls_all_tables.sql": {
+    "mtime": 1796312686.0629065,
+    "ast_hash": "5cddb023acd068908445c54e4baf7f60",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260603_enable_rls_tables_sans_migration.sql": {
+    "mtime": 1796312686.0630107,
+    "ast_hash": "7c2a35b703fd15ee0a0f32737cd79714",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260604010000_devis_prix_par_prestation.sql": {
+    "mtime": 1796312686.0631087,
+    "ast_hash": "e8c90955c0942c8170712f021251abcb",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260604010001_clients_ifu_rccm.sql": {
+    "mtime": 1796312686.0632195,
+    "ast_hash": "df7f7083d4f044bab85fbead8d6223f7",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260604010002_devis_remise_montant_brut.sql": {
+    "mtime": 1796312686.063332,
+    "ast_hash": "28b242b9c946325ddaba35c17fd049b1",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260604010003_rls_policies.sql": {
+    "mtime": 1796312686.06346,
+    "ast_hash": "84fd5d6c3c328e0cd4d7f60188b23d5a",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260605010001_rls_rh_policies.sql": {
+    "mtime": 1796312686.0635705,
+    "ast_hash": "4580480d40249f7a5f14e935ff6e68fe",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260605150000_prono_wc2026.sql": {
+    "mtime": 1796312686.0636785,
+    "ast_hash": "e01d8195fc085515da67d750304eb70b",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260605160000_prono_unique_whatsapp.sql": {
+    "mtime": 1796312686.0637836,
+    "ast_hash": "4a3f605f93147d5eed5ec40f441ff2f0",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260609000000_leads_remise_bienvenue.sql": {
+    "mtime": 1796312686.0638897,
+    "ast_hash": "b9b40c835c0b4c3827b4c1ec7764f05a",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260609010000_rls_insert_clients_devis.sql": {
+    "mtime": 1796312686.063993,
+    "ast_hash": "1d9a4d8b763536ef9a5d53c8178b31d0",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260610120000_whatsapp_conversations.sql": {
+    "mtime": 1796312686.0640898,
+    "ast_hash": "4fe32b9186f012231e2cfacb276a7ba6",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260616120000_newsletter_subscribers.sql": {
+    "mtime": 1796312686.064191,
+    "ast_hash": "a5bebbb88605f4ac25220a7e6b2161ca",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260617000000_rls_leads_whatsapp.sql": {
+    "mtime": 1796312686.064293,
+    "ast_hash": "7fd2163a022352224a4311f934152e1b",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260621000000_add_superficie_par_prestation.sql": {
+    "mtime": 1796312686.064391,
+    "ast_hash": "6131dcbd67d87339fe6325338e1e02e0",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260711000000_backfill_crm_statut_null.sql": {
+    "mtime": 1796312686.0645022,
+    "ast_hash": "b7ee6f2381b7f0610b703a9b9c554ae6",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260711010000_fix_generate_devis_numero_unique.sql": {
+    "mtime": 1796312686.0646095,
+    "ast_hash": "5afda42e9268eb9a2b16ce52ffadc0ae",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260711020000_devis_lignes.sql": {
+    "mtime": 1796312686.064713,
+    "ast_hash": "55c71743a828152737e0a04089dafce2",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260711030000_devis_etape.sql": {
+    "mtime": 1796312686.0648105,
+    "ast_hash": "cd960d6a737c894ab9ceba1eeb51384a",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260711040000_interventions_personnel_ids.sql": {
+    "mtime": 1796312686.0649056,
+    "ast_hash": "cae2f70d794f1d6a62a3a22d5032568e",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260711050000_certificats_intervention_id.sql": {
+    "mtime": 1796312686.064996,
+    "ast_hash": "48146ab0f51adf7f9e64e76a46fe756f",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260817000000_recrutement.sql": {
+    "mtime": 1796312686.0650964,
+    "ast_hash": "a4316187a9139fa4eb69d689f11ba885",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260817010000_offres_annonce_complete.sql": {
+    "mtime": 1796312686.0652046,
+    "ast_hash": "0898b3f9dc78682568aee741be406db8",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260824120000_devis_etablissement.sql": {
+    "mtime": 1796312686.065314,
+    "ast_hash": "dddb8a6ad2c766021ef766b36df5d225",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260907000000_admin_journal_devis_id.sql": {
+    "mtime": 1796312686.0654185,
+    "ast_hash": "73329698bc654e3ada24253e9f77d124",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260907010000_leads_motif.sql": {
+    "mtime": 1796312686.0655227,
+    "ast_hash": "f7d65b567193dcfbbfaac84fa6994196",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260914120000_prospects.sql": {
+    "mtime": 1796312686.0656366,
+    "ast_hash": "c1b3d48ae1a0a64bf03c7db5da771f15",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260922120000_charges_fixes.sql": {
+    "mtime": 1796312686.065737,
+    "ast_hash": "15a16f453c11be72b2696e3ffac48d8d",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260922130000_charges_fixes_date_fin.sql": {
+    "mtime": 1796312686.065829,
+    "ast_hash": "c66a3e23193c61eb384395c591529c0e",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260925120000_depenses_devis_anti_doublon.sql": {
+    "mtime": 1796312686.065945,
+    "ast_hash": "933c8a7ca079f86efd2ac53cb6f4594d",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20260925130000_interventions_encaissement.sql": {
+    "mtime": 1796312686.0660546,
+    "ast_hash": "bdfcb1ebcd341cb73bde9e8a38481632",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20261010120000_fiche_terrain.sql": {
+    "mtime": 1796312686.0661707,
+    "ast_hash": "03391322e4b6845a474c2e0bc102dc23",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20261011120000_prospects_contact_whatsapp.sql": {
+    "mtime": 1796312686.0662885,
+    "ast_hash": "edfece8cacb56cfbef6fc36a59459002",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20261012120000_fiche_controle.sql": {
+    "mtime": 1796312686.0664022,
+    "ast_hash": "58719df284478056f9d9b17408de1212",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20261018120000_fiche_date_fin.sql": {
+    "mtime": 1796312686.0665119,
+    "ast_hash": "519ac20d1c9e397e0238459d811ad7dc",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20261018130000_fiche_signatures.sql": {
+    "mtime": 1796312686.0666163,
+    "ast_hash": "c2da2c76577dbd1448445f49bf564dca",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20261018140000_fiche_journees.sql": {
+    "mtime": 1796312686.0667148,
+    "ast_hash": "bf6845be922ad987fe203d8a584e415d",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20261018150000_clients_bilingue.sql": {
+    "mtime": 1796312686.0668051,
+    "ast_hash": "37b5e4d29c7cace6951483167c686926",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20261019120000_fiche_draft.sql": {
+    "mtime": 1796312686.06699,
+    "ast_hash": "f49d009a56371854b0fca471cd18b87d",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20261019130000_leads_suivi.sql": {
+    "mtime": 1796312686.0670834,
+    "ast_hash": "2cbf0470a91b75f270b89a1bbb3be24e",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20261022120000_clients_type_client.sql": {
+    "mtime": 1796312686.0671768,
+    "ast_hash": "57dd07d6465b837d7c9a562c3bb6a4a6",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20261028120000_rls_hardening.sql": {
+    "mtime": 1796312686.0672736,
+    "ast_hash": "4a156faf4aeb8b25f362093f7c301635",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20261028130000_indexes.sql": {
+    "mtime": 1796312686.067369,
+    "ast_hash": "ec67870e6f4365f7e6884dec8b8101fc",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20261107120000_rls_role_admin.sql": {
+    "mtime": 1796312686.067511,
+    "ast_hash": "a2f2b16732e1a2bbc98df72f7dfacb1d",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20261107130000_rls_drop_permissive.sql": {
+    "mtime": 1796312686.0676293,
+    "ast_hash": "236010675e53291c2559ed1c9087cf6e",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20261107140000_paiements_unique_active.sql": {
+    "mtime": 1796312686.0677307,
+    "ast_hash": "2b0f80ba8e024cdb6c5c374f0e31d5f9",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20261108120000_paiements_hors_site.sql": {
+    "mtime": 1796312686.0678446,
+    "ast_hash": "a3e3db6e37065adfdeaa24507c67b0a1",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20261108130000_justificatifs_bucket.sql": {
+    "mtime": 1796312686.0679455,
+    "ast_hash": "68d80d499e4dde499625c4f2c1874801",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20261109120000_rpc_transactionnelles.sql": {
+    "mtime": 1796312686.0680768,
+    "ast_hash": "da9ef290beac777f1eeef922323ea825",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20261110120000_documents_espace_client.sql": {
+    "mtime": 1796312686.0682037,
+    "ast_hash": "d16c7747d00f1b701eef6df62e97224b",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20261124000000_remise_bienvenue_5pct.sql": {
+    "mtime": 1796312686.0683198,
+    "ast_hash": "df79f5cdac155fd8cb848e23d890f7e4",
+    "semantic_hash": ""
+  },
+  "supabase/migrations_archive/20261203120000_admin_acces_role_commercial.sql": {
+    "mtime": 1796312686.0684183,
+    "ast_hash": "3b07f9cebd5d827bc9c7f18f75abb328",
+    "semantic_hash": ""
+  },
+  "Audit-Espace-Client-GSE-Architecture.md": {
+    "mtime": 1793963663.7142603,
+    "ast_hash": "1f3f45b97cd13c1abdd29b10316f4684",
+    "semantic_hash": ""
+  },
+  "Audit-Sauvegarde-CRM-Phyto-Benin.md": {
+    "mtime": 1795509697.103954,
+    "ast_hash": "3d981ef8f9e47f4262fdbb1ede008389",
+    "semantic_hash": ""
+  },
+  "docs/DR-reconstruction.md": {
+    "mtime": 1796313770.7239985,
+    "ast_hash": "c0c12f996a325b5d25d77afdfc048015",
+    "semantic_hash": ""
+  },
+  "public/ai.txt": {
+    "mtime": 1796199974.1933115,
+    "ast_hash": "cbcf84ed7b23de5c7c81b9b8683db55a",
+    "semantic_hash": ""
+  },
+  "app/api/client-acces/_client-acces-test/loader.mjs": {
+    "mtime": 1796656743.4197452,
+    "ast_hash": "b4fbd66c2addd694a9dd4c12618cdd3f",
+    "semantic_hash": ""
+  },
+  "app/api/client-acces/_client-acces-test/next-server-mock.mjs": {
+    "mtime": 1796656746.9611065,
+    "ast_hash": "7b9d4a9c309eca36b5c72990883dffbe",
+    "semantic_hash": ""
+  },
+  "app/api/client-acces/_client-acces-test/route.test.mjs": {
+    "mtime": 1796657247.4666626,
+    "ast_hash": "287d114f98c3665ab07e43727e8d0c1e",
+    "semantic_hash": ""
+  },
+  "app/api/client-acces/_client-acces-test/supabase-mock.mjs": {
+    "mtime": 1796657235.444811,
+    "ast_hash": "bc0d1307308f9be460d1a9e15d863264",
+    "semantic_hash": ""
+  },
+  "app/api/client-acces/_client-acces-test/verify-admin-mock.mjs": {
+    "mtime": 1796656752.0211096,
+    "ast_hash": "222314d215846261c34a21f0c49a9a2d",
+    "semantic_hash": ""
+  },
+  "app/api/client-acces/route.js": {
+    "mtime": 1796657227.8629146,
+    "ast_hash": "ee5165947672a0e6e4bd31de1c4e4f16",
+    "semantic_hash": ""
+  },
+  "lib/etiquettes.mjs": {
+    "mtime": 1796815271.8281367,
+    "ast_hash": "9106d1f473e51471655499d91a23e4a7",
+    "semantic_hash": ""
+  },
+  "lib/etiquettes.test.mjs": {
+    "mtime": 1796815280.7127352,
+    "ast_hash": "90fd0be11d73abd259ce2c3abcdbfc56",
+    "semantic_hash": ""
+  },
+  "supabase/migrations/20261209120000_etiquettes_postes.sql": {
+    "mtime": 1796814619.6845007,
+    "ast_hash": "b3efbac19985e149217c9ee00e9425e8",
     "semantic_hash": ""
   }
 }
