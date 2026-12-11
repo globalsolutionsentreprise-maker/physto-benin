@@ -69,7 +69,7 @@ export default function Admin() {
   const [accesClientsFiltre, setAccesClientsFiltre] = useState("tous")
   const [accesClientMsg, setAccesClientMsg] = useState("")
   const [accesClientBusy, setAccesClientBusy] = useState(null)
-  const [onglet, setOnglet] = useState("crm")
+  const [onglet, setOnglet] = useState("pilotage")
   const [sousTexte, setSousTexte] = useState("accueil")
   const [chargement, setChargement] = useState(false)
   const [message, setMessage] = useState("")
@@ -578,6 +578,9 @@ export default function Admin() {
   const btnSauvegarder = { backgroundColor: "#0a2e1a", color: "#d4a920", fontWeight: "700", fontSize: "12px", padding: "10px 16px", borderRadius: "6px", border: "none", cursor: "pointer", whiteSpace: "nowrap", fontFamily: "inherit", ...roMasque }
 
   const menuGroupes = [
+    { titre: "Pilotage", items: [
+      { id: "pilotage", label: "🏠 Tableau de bord" },
+    ] },
     { titre: "Gestion", items: [
       { id: "crm", label: "📊 CRM Pipeline" },
       { id: "rh", label: "👥 Planning & RH" },
@@ -1211,6 +1214,16 @@ export default function Admin() {
                 <button onClick={ajouterMembre} style={btnAjouter}>Ajouter ce membre</button>
               </div>
             </div>
+          )}
+
+          {onglet === "pilotage" && (
+            <SectionPilotage
+              setOnglet={setOnglet}
+              stockProduits={stockProduits}
+              role={currentUser?.role}
+              nomUser={currentUser?.nom}
+              objectifs={(function() { try { return JSON.parse(parametres.objectifs || "{}") } catch (e) { return {} } })()}
+            />
           )}
 
           {onglet === "crm" && (
@@ -7823,6 +7836,121 @@ function buildRapportIntervHtml(form, client, devis) {
 // ---- Onglet Paiements déclarés : règlements hors site (chèque / Mobile Money) ----
 // Lecture via /api/paiements-data ; confirmation/rejet via /api/valider-paiement (Lot A).
 // Une déclaration n'est JAMAIS un paiement validé tant qu'un admin ne l'a pas confirmée.
+// ── PILOTAGE (Tableau de bord DG) ──────────────────────────────────────────
+// Page d'accueil du back-office. Lecture seule : agrège les indicateurs déjà
+// servis par /api/crm-data (affaires) + get_leads, sans table ni action nouvelle.
+// Accessible aux rôles admin et lecture (aucune écriture ici).
+function SectionPilotage({ setOnglet, stockProduits, objectifs, role, nomUser }) {
+  const [affaires, setAffaires] = useState([])
+  const [leadsCount, setLeadsCount] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [err, setErr] = useState("")
+
+  async function authHeaders() {
+    const { data: { session } } = await supabase.auth.getSession()
+    return { "Content-Type": "application/json", "Authorization": "Bearer " + (session?.access_token || "") }
+  }
+  useEffect(function() {
+    let annule = false
+    ;(async function() {
+      setLoading(true); setErr("")
+      try {
+        const h = await authHeaders()
+        const res = await fetch("/api/crm-data", { headers: h })
+        const d = await res.json()
+        if (annule) return
+        if (!res.ok) { setErr(d.error || "Lecture impossible"); setLoading(false); return }
+        setAffaires(d.clients || [])
+        try {
+          const rl = await fetch("/api/crm-data?action=get_leads", { headers: h })
+          const dl = await rl.json()
+          if (!annule && rl.ok) setLeadsCount((dl.leads || []).length)
+        } catch (e) {}
+      } catch (e) { if (!annule) setErr("Erreur réseau.") }
+      if (!annule) setLoading(false)
+    })()
+    return function() { annule = true }
+  }, [])
+
+  const fmt = function(n) { return Math.round(Number(n || 0)).toLocaleString("fr-FR") + " FCFA" }
+  const COMM = ["contact", "devis", "relance", "attente"]
+  const moisCourant = new Date().toISOString().slice(0, 7)
+
+  const pipeline = affaires.filter(function(a) { return COMM.indexOf(a.statut) !== -1 })
+  const pipelineMontant = pipeline.reduce(function(s, a) { return s + (Number(a.montantDevis) || 0) }, 0)
+  const converties = affaires.filter(function(a) { return a.statut === "converti" })
+  const montantFact = function(a) { return Number(a.montantFacture) || Number(a.montantDevis) || 0 }
+  const caSigne = converties.reduce(function(s, a) { return s + montantFact(a) }, 0)
+  const encaisse = converties.reduce(function(s, a) { return s + (Number(a.paiementsRecus) || 0) }, 0)
+  const creances = converties.reduce(function(s, a) {
+    const du = montantFact(a) - (Number(a.paiementsRecus) || 0)
+    return s + (du > 0 ? du : 0)
+  }, 0)
+  const contratsActifs = affaires.filter(function(a) { return a.typeContrat === "contrat" && a.dateDebutContrat }).length
+  const caMois = converties
+    .filter(function(a) { return (a.dateFacture || "").slice(0, 7) === moisCourant })
+    .reduce(function(s, a) { return s + montantFact(a) }, 0)
+  const objCash = (Number(objectifs && objectifs.ponctEnt) || 0) + (Number(objectifs && objectifs.ponctPart) || 0)
+
+  const stockAlertes = (stockProduits || []).filter(function(p) {
+    const q = Number(p.quantite) || 0, s = Number(p.seuil_alerte) || 0
+    return s > 0 && q <= s
+  })
+
+  function kpiCard(label, value, sub, accent, onClick) {
+    return React.createElement("div", {
+      onClick: onClick || undefined,
+      style: { backgroundColor: "#fff", border: "1px solid #f0f0f0", borderLeft: "3px solid " + (accent || "#1a6b38"), borderRadius: "10px", padding: "18px 20px", cursor: onClick ? "pointer" : "default", minHeight: "92px" }
+    },
+      React.createElement("div", { style: { fontSize: "11px", fontWeight: "700", letterSpacing: "0.06em", textTransform: "uppercase", color: "#b0aca3", marginBottom: "8px" } }, label),
+      React.createElement("div", { style: { fontSize: "24px", fontWeight: "800", color: "#0a2e1a", lineHeight: 1.1 } }, value),
+      sub ? React.createElement("div", { style: { fontSize: "12px", color: "#888", marginTop: "6px" } }, sub) : null
+    )
+  }
+  function lien(label, id) {
+    return React.createElement("button", {
+      key: id, onClick: function() { setOnglet(id) },
+      style: { padding: "10px 16px", backgroundColor: "#fff", border: "1px solid #e0ddd6", borderRadius: "8px", fontSize: "13px", fontWeight: "600", color: "#0a2e1a", cursor: "pointer", fontFamily: "inherit" }
+    }, label)
+  }
+
+  const prenom = (nomUser || "").split(" ")[0]
+  const dateJour = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+
+  return React.createElement("div", null,
+    React.createElement("h2", { style: { fontSize: "20px", fontWeight: "700", color: "#111", marginBottom: "4px" } }, "Tableau de bord" + (prenom ? " · Bonjour " + prenom : "")),
+    React.createElement("p", { style: { fontSize: "13px", color: "#888", marginBottom: "24px", textTransform: "capitalize" } }, dateJour),
+    err ? React.createElement("div", { style: { padding: "10px 14px", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "8px", fontSize: "13px", color: "#991b1b", marginBottom: "16px" } }, err) : null,
+    loading
+      ? React.createElement("div", { style: { color: "#888", fontSize: "13px" } }, "Chargement des indicateurs…")
+      : React.createElement(React.Fragment, null,
+          stockAlertes.length
+            ? React.createElement("div", { style: { backgroundColor: "#fef2f2", border: "1px solid #fecaca", borderLeft: "3px solid #991b1b", borderRadius: "10px", padding: "14px 18px", marginBottom: "18px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" } },
+                React.createElement("div", { style: { fontSize: "13px", color: "#991b1b", fontWeight: "600" } }, "⚠ Stock bas : " + stockAlertes.map(function(p) { return p.nom }).join(", ")),
+                React.createElement("button", { onClick: function() { setOnglet("stock") }, style: { padding: "7px 14px", backgroundColor: "#991b1b", color: "#fff", border: "none", borderRadius: "6px", fontSize: "12px", fontWeight: "700", cursor: "pointer", fontFamily: "inherit" } }, "Voir le stock →")
+              )
+            : null,
+          React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "14px" } },
+            kpiCard("Pipeline en cours", pipeline.length + (pipeline.length > 1 ? " affaires" : " affaire"), fmt(pipelineMontant) + " de potentiel", "#1a6b38", function() { setOnglet("crm") }),
+            kpiCard("CA signé", fmt(caSigne), converties.length + (converties.length > 1 ? " affaires converties" : " affaire convertie"), "#0a2e1a", function() { setOnglet("crm") }),
+            kpiCard("Encaissé", fmt(encaisse), objCash > 0 ? ("Objectif " + fmt(objCash) + " · " + Math.round(encaisse / objCash * 100) + "%") : (caMois > 0 ? ("Signé ce mois : " + fmt(caMois)) : "Règlements reçus"), "#d4a920", function() { setOnglet("paiements") }),
+            kpiCard("Créances à recouvrer", fmt(creances), "Facturé non encaissé", creances > 0 ? "#991b1b" : "#1a6b38", function() { setOnglet("paiements") }),
+            kpiCard("Contrats actifs", String(contratsActifs), "Récurrents en cours", "#0a2e1a", function() { setOnglet("crm") }),
+            kpiCard("Leads à traiter", leadsCount == null ? "—" : String(leadsCount), "Demandes entrantes", leadsCount > 0 ? "#d4a920" : "#1a6b38", function() { setOnglet("crm") })
+          ),
+          React.createElement("div", { style: { marginTop: "26px" } },
+            React.createElement("div", { style: { fontSize: "11px", fontWeight: "700", letterSpacing: "0.06em", textTransform: "uppercase", color: "#b0aca3", marginBottom: "10px" } }, "Accès rapide"),
+            React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: "10px" } },
+              lien("📊 Pipeline commercial", "crm"),
+              lien("👥 Planning & RH", "rh"),
+              lien("💳 Paiements déclarés", "paiements"),
+              lien("📦 Stock produits", "stock")
+            )
+          )
+        )
+  )
+}
+
 function SectionPaiements({ canWrite }) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
