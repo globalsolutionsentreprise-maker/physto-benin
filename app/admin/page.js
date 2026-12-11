@@ -7839,7 +7839,12 @@ function buildRapportIntervHtml(form, client, devis) {
 // ── PILOTAGE (Tableau de bord DG) ──────────────────────────────────────────
 // Page d'accueil du back-office. Lecture seule : agrège les indicateurs déjà
 // servis par /api/crm-data (affaires) + get_leads, sans table ni action nouvelle.
-// Accessible aux rôles admin et lecture (aucune écriture ici).
+// Adapté au rôle (présentation uniquement, aucune donnée ni droit modifié) :
+//  · admin   → cockpit interactif (cartes cliquables, raccourcis, action stock).
+//  · lecture → vue consultation : mêmes chiffres (déjà lisibles côté serveur),
+//              sans affordances d'action. La navigation reste possible via le
+//              menu latéral. Le serveur (verifyAdminWrite) demeure la référence.
+//  · commercial → n'atteint jamais cette page (redirigé vers /admin/prospection).
 function SectionPilotage({ setOnglet, stockProduits, objectifs, role, nomUser }) {
   const [affaires, setAffaires] = useState([])
   const [leadsCount, setLeadsCount] = useState(null)
@@ -7872,6 +7877,7 @@ function SectionPilotage({ setOnglet, stockProduits, objectifs, role, nomUser })
     return function() { annule = true }
   }, [])
 
+  const lecture = role === "lecture"
   const fmt = function(n) { return Math.round(Number(n || 0)).toLocaleString("fr-FR") + " FCFA" }
   const COMM = ["contact", "devis", "relance", "attente"]
   const moisCourant = new Date().toISOString().slice(0, 7)
@@ -7898,9 +7904,10 @@ function SectionPilotage({ setOnglet, stockProduits, objectifs, role, nomUser })
   })
 
   function kpiCard(label, value, sub, accent, onClick) {
+    const clickable = onClick && !lecture
     return React.createElement("div", {
-      onClick: onClick || undefined,
-      style: { backgroundColor: "#fff", border: "1px solid #f0f0f0", borderLeft: "3px solid " + (accent || "#1a6b38"), borderRadius: "10px", padding: "18px 20px", cursor: onClick ? "pointer" : "default", minHeight: "92px" }
+      onClick: clickable ? onClick : undefined,
+      style: { backgroundColor: "#fff", border: "1px solid #f0f0f0", borderLeft: "3px solid " + (accent || "#1a6b38"), borderRadius: "10px", padding: "18px 20px", cursor: clickable ? "pointer" : "default", minHeight: "92px" }
     },
       React.createElement("div", { style: { fontSize: "11px", fontWeight: "700", letterSpacing: "0.06em", textTransform: "uppercase", color: "#b0aca3", marginBottom: "8px" } }, label),
       React.createElement("div", { style: { fontSize: "24px", fontWeight: "800", color: "#0a2e1a", lineHeight: 1.1 } }, value),
@@ -7916,10 +7923,16 @@ function SectionPilotage({ setOnglet, stockProduits, objectifs, role, nomUser })
 
   const prenom = (nomUser || "").split(" ")[0]
   const dateJour = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+  const roleBadge = lecture
+    ? React.createElement("span", { style: { fontSize: "11px", fontWeight: "700", color: "#9a3412", backgroundColor: "#fff7ed", border: "1px solid #fed7aa", padding: "3px 10px", borderRadius: "20px" } }, "👁️ Consultation")
+    : React.createElement("span", { style: { fontSize: "11px", fontWeight: "700", color: "#0a2e1a", backgroundColor: "#f0f8f3", border: "1px solid #cfe8d8", padding: "3px 10px", borderRadius: "20px" } }, "Direction générale")
 
   return React.createElement("div", null,
-    React.createElement("h2", { style: { fontSize: "20px", fontWeight: "700", color: "#111", marginBottom: "4px" } }, "Tableau de bord" + (prenom ? " · Bonjour " + prenom : "")),
-    React.createElement("p", { style: { fontSize: "13px", color: "#888", marginBottom: "24px", textTransform: "capitalize" } }, dateJour),
+    React.createElement("h2", { style: { fontSize: "20px", fontWeight: "700", color: "#111", marginBottom: "6px" } }, "Tableau de bord" + (prenom ? " · Bonjour " + prenom : "")),
+    React.createElement("div", { style: { display: "flex", alignItems: "center", gap: "10px", marginBottom: "24px", flexWrap: "wrap" } },
+      React.createElement("span", { style: { fontSize: "13px", color: "#888", textTransform: "capitalize" } }, dateJour),
+      roleBadge
+    ),
     err ? React.createElement("div", { style: { padding: "10px 14px", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "8px", fontSize: "13px", color: "#991b1b", marginBottom: "16px" } }, err) : null,
     loading
       ? React.createElement("div", { style: { color: "#888", fontSize: "13px" } }, "Chargement des indicateurs…")
@@ -7927,7 +7940,7 @@ function SectionPilotage({ setOnglet, stockProduits, objectifs, role, nomUser })
           stockAlertes.length
             ? React.createElement("div", { style: { backgroundColor: "#fef2f2", border: "1px solid #fecaca", borderLeft: "3px solid #991b1b", borderRadius: "10px", padding: "14px 18px", marginBottom: "18px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" } },
                 React.createElement("div", { style: { fontSize: "13px", color: "#991b1b", fontWeight: "600" } }, "⚠ Stock bas : " + stockAlertes.map(function(p) { return p.nom }).join(", ")),
-                React.createElement("button", { onClick: function() { setOnglet("stock") }, style: { padding: "7px 14px", backgroundColor: "#991b1b", color: "#fff", border: "none", borderRadius: "6px", fontSize: "12px", fontWeight: "700", cursor: "pointer", fontFamily: "inherit" } }, "Voir le stock →")
+                lecture ? null : React.createElement("button", { onClick: function() { setOnglet("stock") }, style: { padding: "7px 14px", backgroundColor: "#991b1b", color: "#fff", border: "none", borderRadius: "6px", fontSize: "12px", fontWeight: "700", cursor: "pointer", fontFamily: "inherit" } }, "Voir le stock →")
               )
             : null,
           React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "14px" } },
@@ -7938,7 +7951,7 @@ function SectionPilotage({ setOnglet, stockProduits, objectifs, role, nomUser })
             kpiCard("Contrats actifs", String(contratsActifs), "Récurrents en cours", "#0a2e1a", function() { setOnglet("crm") }),
             kpiCard("Leads à traiter", leadsCount == null ? "—" : String(leadsCount), "Demandes entrantes", leadsCount > 0 ? "#d4a920" : "#1a6b38", function() { setOnglet("crm") })
           ),
-          React.createElement("div", { style: { marginTop: "26px" } },
+          lecture ? null : React.createElement("div", { style: { marginTop: "26px" } },
             React.createElement("div", { style: { fontSize: "11px", fontWeight: "700", letterSpacing: "0.06em", textTransform: "uppercase", color: "#b0aca3", marginBottom: "10px" } }, "Accès rapide"),
             React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: "10px" } },
               lien("📊 Pipeline commercial", "crm"),
