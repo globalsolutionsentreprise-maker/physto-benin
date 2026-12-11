@@ -257,6 +257,31 @@ export default function ProspectionPage() {
           <div>
             <h1 style={S.h1}>Prospection</h1>
             <p style={S.sub}>{counts.total || 0} prospects · {counts.relances_du_jour || 0} relance(s) du jour</p>
+            {/* Bande de pilotage commercial : lecture rapide des priorités, visible
+                dans les deux modes (Kanban/Liste). Pur affichage (non cliquable) à
+                partir des compteurs déjà renvoyés par l'API — aucune donnée nouvelle.
+                Le taux de conversion = gagné / (gagné + perdu), seul indicateur dérivé. */}
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+              {(() => {
+                const g = counts.gagne || 0, pr = counts.perdu || 0
+                const conv = (g + pr) > 0 ? Math.round((g / (g + pr)) * 100) + " %" : "—"
+                const enRetard = (counts.relances_du_jour || 0) > 0
+                const pills = [
+                  { label: "À contacter", value: counts.a_contacter || 0, color: COLOR.a_contacter },
+                  { label: "RDV", value: counts.rdv || 0, color: COLOR.rdv },
+                  { label: "Gagné", value: g, color: COLOR.gagne },
+                  { label: "Taux conv.", value: conv, color: "#e0b32a" },
+                  { label: "Relances du jour", value: counts.relances_du_jour || 0, color: enRetard ? "#e0685e" : "#9db69d" },
+                ]
+                return pills.map(p => (
+                  <span key={p.label} style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "5px 10px", fontSize: 12, color: "#eef3ec" }}>
+                    <span style={{ width: 7, height: 7, borderRadius: "50%", background: p.color, display: "inline-block" }} />
+                    <span style={{ color: "#9db69d" }}>{p.label}</span>
+                    <strong style={{ fontWeight: 800 }}>{p.value}</strong>
+                  </span>
+                ))
+              })()}
+            </div>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
             <button onClick={() => setShowAdd(true)} style={{ ...S.btn, background: "#e0b32a", color: "#123420", fontWeight: 700 }}>＋ Prospect</button>
