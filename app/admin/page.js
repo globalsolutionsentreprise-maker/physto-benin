@@ -70,6 +70,9 @@ export default function Admin() {
   const [accesClientMsg, setAccesClientMsg] = useState("")
   const [accesClientBusy, setAccesClientBusy] = useState(null)
   const [onglet, setOnglet] = useState("pilotage")
+  // Menu latéral : rubrique « Site web » repliable (8 entrées). Fermée par défaut
+  // pour alléger la vue ; réouverte si l'onglet actif en fait partie (cf. rendu).
+  const [siteWebOuvert, setSiteWebOuvert] = useState(false)
   const [sousTexte, setSousTexte] = useState("accueil")
   const [chargement, setChargement] = useState(false)
   const [message, setMessage] = useState("")
@@ -588,7 +591,7 @@ export default function Admin() {
       { id: "stock", label: "📦 Stock produits" },
       { id: "paiements", label: "💳 Paiements déclarés" },
     ] },
-    { titre: "Site web", items: [
+    { titre: "Site web", pliable: true, icone: "🌐", items: [
       { id: "chiffres", label: "Chiffres cles" },
       { id: "parametres", label: "Coordonnees" },
       { id: "textes", label: "Textes du site" },
@@ -837,10 +840,21 @@ export default function Admin() {
 
         <div style={{ backgroundColor: "#fff", borderRight: "1px solid #f0f0f0", padding: "20px 0" }}>
           {menuGroupes.map(function(groupe) {
+            var actifDansGroupe = groupe.items.some(function(i) { return i.id === onglet })
+            // Rubrique pliable : ouverte si l'utilisateur l'a dépliée OU si l'onglet
+            // actif en fait partie (on ne la referme pas sous les pieds de l'utilisateur).
+            var ouvert = groupe.pliable ? (siteWebOuvert || actifDansGroupe) : true
             return (
               <div key={groupe.titre} style={{ marginBottom: "18px" }}>
-                <div style={{ padding: "0 20px 6px", fontSize: "10px", fontWeight: "700", letterSpacing: "0.08em", textTransform: "uppercase", color: "#b0aca3" }}>{groupe.titre}</div>
-                {groupe.items.map(function(item) {
+                {groupe.pliable ? (
+                  <button type="button" onClick={function() { setSiteWebOuvert(function(v) { return !v }) }} aria-expanded={ouvert} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", padding: "0 20px 6px", background: "none", border: "none", cursor: "pointer", fontFamily: "inherit" }}>
+                    <span style={{ fontSize: "10px", fontWeight: "700", letterSpacing: "0.08em", textTransform: "uppercase", color: "#b0aca3" }}>{(groupe.icone ? groupe.icone + " " : "") + groupe.titre}</span>
+                    <span style={{ fontSize: "9px", color: "#b0aca3", display: "inline-block", transform: ouvert ? "rotate(90deg)" : "none", transition: "transform 0.15s" }}>▶</span>
+                  </button>
+                ) : (
+                  <div style={{ padding: "0 20px 6px", fontSize: "10px", fontWeight: "700", letterSpacing: "0.08em", textTransform: "uppercase", color: "#b0aca3" }}>{groupe.titre}</div>
+                )}
+                {ouvert && groupe.items.map(function(item) {
                   return (
                     <button key={item.id} onClick={function() { setOnglet(item.id) }} style={{ display: "block", width: "100%", textAlign: "left", padding: "12px 20px", fontSize: "12px", fontWeight: onglet === item.id ? "700" : "400", color: onglet === item.id ? "#0a2e1a" : "#666", backgroundColor: onglet === item.id ? "#f0f8f3" : "transparent", borderLeft: onglet === item.id ? "3px solid #1a6b38" : "3px solid transparent", borderTop: "none", borderRight: "none", borderBottom: "none", cursor: "pointer", fontFamily: "inherit" }}>
                       {item.label}
