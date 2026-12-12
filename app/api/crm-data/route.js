@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js"
 import { verifyAdmin, verifyAdminWrite } from "@/lib/verify-admin"
 import { datesPassages, planifierPassages, montantDuPassage, paiementsParPassages } from "@/lib/contrat-analyse.mjs"
+import { normaliserSite } from "@/lib/sites.mjs"
 
 export const dynamic = "force-dynamic"
 
@@ -8,6 +9,7 @@ export const dynamic = "force-dynamic"
 // Toute action hors de cet ensemble = écriture/suppression/argent → rôle "admin" requis.
 const CRM_READ_ACTIONS = new Set([
   "get_leads", "get_leads_traites", "get_clients", "get_encaissement_desync", "get_journal",
+  "get_sites",
 ])
 
 function mapStatut(statut) {
@@ -438,6 +440,40 @@ export async function POST(req) {
     })
     if (rpcErr) return Response.json({ error: "Erreur insertion devis: " + rpcErr.message + " | code: " + rpcErr.code }, { status: 500 })
     return Response.json({ ok: true, id: newDevisId })
+  }
+
+  // ── Phase 2 : établissements/sites d'un client ─────────────────────────────
+  // get_sites = lecture (admin + lecture) ; save_site / delete_site = écriture
+  // (admin uniquement, via la garde CRM_READ_ACTIONS ci-dessus).
+  if (action === "get_sites") {
+    const { client_id } = body
+    if (!client_id) return Response.json({ sites: [] })
+    const { data, error } = await supabase.from("sites").select("*").eq("client_id", client_id).order("created_at")
+    if (error) return fail(error)
+    return Response.json({ sites: data || [] })
+  }
+
+  if (action === "save_site") {
+    const { id, client_id } = body
+    const norm = normaliserSite(body)
+    if (norm.error) return Response.json({ error: norm.error }, { status: 400 })
+    let res
+    if (id) {
+      res = await supabase.from("sites").update(norm.row).eq("id", id)
+    } else {
+      if (!client_id) return Response.json({ error: "client_id requis" }, { status: 400 })
+      res = await supabase.from("sites").insert(Object.assign({ client_id }, norm.row))
+    }
+    if (res.error) return fail(res.error)
+    return Response.json({ ok: true })
+  }
+
+  if (action === "delete_site") {
+    const { id } = body
+    if (!id) return Response.json({ error: "id requis" }, { status: 400 })
+    const { error } = await supabase.from("sites").delete().eq("id", id)
+    if (error) return fail(error)
+    return Response.json({ ok: true })
   }
 
   if (action === "delete_client") {
