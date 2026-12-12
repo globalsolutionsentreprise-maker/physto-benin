@@ -9,6 +9,7 @@ import { resumeContrat, dateFinContrat, paiementsParPassages } from "@/lib/contr
 import { clientMatchesQuery } from "@/lib/client-search.mjs"
 import { synthDepenses, isInvestissement } from "@/lib/depenses-affaire.mjs"
 import { parseEtiquettes, mergeEtiquettes } from "@/lib/etiquettes.mjs"
+import { construireHistorique } from "@/lib/historique-client.mjs"
 import DocumentsClient from "./DocumentsClient"
 
 const supabase = createClient(
@@ -6148,6 +6149,55 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
     )
   }
 
+  // ── Phase 2 : historique client consolidé (agrégation LECTURE SEULE) ───────
+  function renderHistoriqueSection(cl) {
+    var ids = devisList.filter(function(d) { return d.client_id === cl.id }).map(function(d) { return d.id })
+    var inIds = function(x) { return ids.indexOf(x.devis_id) > -1 }
+    var devisById = {}; devisList.forEach(function(d) { devisById[d.id] = d })
+    var events = construireHistorique({
+      devis: devisList.filter(function(d) { return d.client_id === cl.id }),
+      contrats: contratsList.filter(inIds),
+      interventions: interventionsList.filter(inIds),
+      rapportsVisite: rapportsVisite.filter(inIds),
+      rapportsInterv: rapportsInterv.filter(inIds),
+      certificats: certsList.filter(inIds),
+      fiches: fichesList.filter(inIds),
+      journal: journalDossier,
+    })
+    var ICON = { devis: '📄', facture: '💰', contrat: '📑', intervention: '🔧', rapport_visite: '🔍', rapport_interv: '📊', certificat: '🏆', fiche: '📋', journal: '💬' }
+    var fmt = function(n) { return Number(n || 0).toLocaleString('fr-FR') + ' FCFA' }
+    var fj = function(s) { try { return new Date(s + 'T00:00:00').toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: '2-digit' }) } catch (e) { return s } }
+    function voirDoc(e) {
+      if (e.kind === 'rapport_visite') { var r = rapportsVisite.find(function(x) { return x.id === e.rid }); if (r) ouvrirRapportVisite(r, devisById[r.devis_id], cl) }
+      else if (e.kind === 'rapport_interv') { var r2 = rapportsInterv.find(function(x) { return x.id === e.rid }); if (r2) ouvrirRapportInterv(r2, devisById[r2.devis_id], cl) }
+    }
+    return React.createElement('div', { style: { backgroundColor: '#fff', border: '1px solid #e8e6e0', borderRadius: '10px', padding: '14px 16px', marginBottom: '16px' } },
+      React.createElement('div', { style: { fontSize: '11px', fontWeight: '700', color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '12px' } }, '🕑 Historique client' + (events.length ? ' (' + events.length + ')' : '')),
+      events.length === 0
+        ? React.createElement('div', { style: { fontSize: '12px', color: '#aaa' } }, 'Aucun événement daté pour ce client.')
+        : React.createElement('div', { style: { display: 'flex', flexDirection: 'column' } },
+            events.map(function(e, i) {
+              var openable = (e.kind === 'rapport_visite' || e.kind === 'rapport_interv')
+              return React.createElement('div', { key: e.kind + ':' + (e.rid || i), style: { display: 'flex', gap: '12px', padding: '9px 0', borderBottom: i < events.length - 1 ? '1px solid #f0ede6' : 'none' } },
+                React.createElement('div', { style: { fontSize: '15px', width: '22px', textAlign: 'center', flexShrink: 0 } }, ICON[e.kind] || '•'),
+                React.createElement('div', { style: { flex: 1, minWidth: 0 } },
+                  React.createElement('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' } },
+                    React.createElement('span', { style: { fontSize: '13px', fontWeight: '600', color: '#0a2e1a' } }, e.nature + (e.ref ? ' · ' + e.ref : '')),
+                    React.createElement('span', { style: { fontSize: '11px', color: '#888', flexShrink: 0 } }, fj(e.date))
+                  ),
+                  React.createElement('div', { style: { fontSize: '11px', color: '#666', marginTop: '2px', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
+                    e.site ? React.createElement('span', { style: { background: '#f0f8f3', color: '#166534', borderRadius: '10px', padding: '1px 7px' } }, '🏢 ' + e.site) : null,
+                    e.montant != null ? React.createElement('span', null, fmt(e.montant)) : null,
+                    e.statut ? React.createElement('span', { style: { color: '#888' } }, '· ' + e.statut) : null,
+                    openable ? React.createElement('button', { onClick: function() { voirDoc(e) }, style: { background: 'none', border: '1px solid #cfe0f0', color: '#1e40af', borderRadius: '6px', padding: '2px 8px', fontSize: '10px', cursor: 'pointer', fontFamily: 'inherit' } }, '👁 Voir') : null
+                  )
+                )
+              )
+            })
+          )
+    )
+  }
+
   function renderVueDevisClient() {
     if (!clientDetail) return null
     var cl = clientDetail
@@ -6480,6 +6530,7 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
         })
       ),
       renderSitesSection(cl),
+      renderHistoriqueSection(cl),
       React.createElement('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' } },
         React.createElement('div', { style: { fontSize: '13px', fontWeight: '700', color: '#0a2e1a' } }, devisClient.length + ' dossier(s)'),
         React.createElement('div', { style: { display: 'flex', gap: '8px' } },
