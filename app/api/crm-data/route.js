@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js"
 import { verifyAdmin, verifyAdminWrite } from "@/lib/verify-admin"
 import { datesPassages, planifierPassages, montantDuPassage, paiementsParPassages } from "@/lib/contrat-analyse.mjs"
 import { normaliserSite } from "@/lib/sites.mjs"
+import { classerClient, statutClientValide } from "@/lib/cycle-vie-client.mjs"
 
 export const dynamic = "force-dynamic"
 
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic"
 // Toute action hors de cet ensemble = écriture/suppression/argent → rôle "admin" requis.
 const CRM_READ_ACTIONS = new Set([
   "get_leads", "get_leads_traites", "get_clients", "get_encaissement_desync", "get_journal",
-  "get_sites",
+  "get_sites", "get_client_statut", "proposer_backfill_statuts",
 ])
 
 function mapStatut(statut) {
@@ -474,6 +475,61 @@ export async function POST(req) {
     const { error } = await supabase.from("sites").delete().eq("id", id)
     if (error) return fail(error)
     return Response.json({ ok: true })
+  }
+
+  // ── Phase 3 : cycle de vie client (statut + historique) ────────────────────
+  // get_client_statut / proposer_backfill_statuts = lecture ; set_client_statut
+  // = écriture (admin only). Nécessite la migration client_cycle_vie appliquée.
+  if (action === "get_client_statut") {
+    const { client_id } = body
+    if (!client_id) return Response.json({ error: "client_id requis" }, { status: 400 })
+    const { data: cli } = await supabase.from("clients").select("id, statut").eq("id", client_id).maybeSingle()
+    const { data: hist } = await supabase.from("client_statut_historique").select("*").eq("client_id", client_id).order("created_at", { ascending: false })
+    return Response.json({ statut: (cli && cli.statut) || null, historique: hist || [] })
+  }
+
+  if (action === "set_client_statut") {
+    const { client_id, statut, note } = body
+    if (!client_id) return Response.json({ error: "client_id requis" }, { status: 400 })
+    if (!statutClientValide(statut)) return Response.json({ error: "Statut invalide" }, { status: 400 })
+    const { data: cli, error: eRead } = await supabase.from("clients").select("statut").eq("id", client_id).maybeSingle()
+    if (eRead) return fail(eRead)
+    const ancien = (cli && cli.statut) || null
+    if (ancien === statut) return Response.json({ ok: true, inchange: true })
+    const { error: eUpd } = await supabase.from("clients").update({ statut }).eq("id", client_id)
+    if (eUpd) return fail(eUpd)
+    await supabase.from("client_statut_historique").insert({ client_id, ancien_statut: ancien, nouveau_statut: statut, user_email: adminUser.email, note: note || null })
+    return Response.json({ ok: true, ancien, nouveau: statut })
+  }
+
+  // Classement PROPOSÉ (consultation seule) pour le backfill — n'écrit RIEN.
+  if (action === "proposer_backfill_statuts") {
+    const { data: clientsRows } = await supabase.from("clients").select("*").order("created_at", { ascending: false })
+    const { data: devisRows } = await supabase.from("devis").select("id, client_id, crm_statut, type_crm, date_debut_contrat, date_envoi, date_facture_crm, created_at")
+    const { data: intervRows } = await supabase.from("interventions").select("devis_id, date_intervention")
+    const devisByClient = {}, devisToClient = {}, lastActByClient = {}
+    for (const d of (devisRows || [])) {
+      devisToClient[d.id] = d.client_id
+      if (d.client_id) (devisByClient[d.client_id] = devisByClient[d.client_id] || []).push(d)
+    }
+    const maj = (cid, dt) => { if (!cid || !dt) return; const s = String(dt); if (!lastActByClient[cid] || s > lastActByClient[cid]) lastActByClient[cid] = s }
+    for (const d of (devisRows || [])) maj(d.client_id, d.date_facture_crm || d.date_envoi || d.created_at)
+    for (const i of (intervRows || [])) maj(devisToClient[i.devis_id], i.date_intervention)
+
+    let seuilParam = 12
+    try {
+      const { data: pr } = await supabase.from("parametres").select("valeur").eq("cle", "cycle_vie_inactif_mois").maybeSingle()
+      if (pr && pr.valeur) { const n = Number(pr.valeur); if (Number.isFinite(n) && n > 0) seuilParam = n }
+    } catch (e) {}
+
+    const propositions = (clientsRows || []).map((c) => {
+      const cls = classerClient({ devis: devisByClient[c.id] || [], derniereActivite: lastActByClient[c.id] || null }, { seuilInactifMois: seuilParam })
+      const nom = [c.prenom, c.nom].filter(Boolean).join(" ") || c.entreprise || "Client"
+      return { client_id: c.id, nom, statutActuel: c.statut || null, statutPropose: cls.statutPropose, certain: cls.certain, raison: cls.raison, derniereActivite: lastActByClient[c.id] || null }
+    })
+    const resume = { total: propositions.length, actif: 0, prospect: 0, incertains: 0 }
+    for (const p of propositions) { resume[p.statutPropose] = (resume[p.statutPropose] || 0) + 1; if (!p.certain) resume.incertains++ }
+    return Response.json({ propositions, resume, seuilInactifMois: seuilParam })
   }
 
   if (action === "delete_client") {
