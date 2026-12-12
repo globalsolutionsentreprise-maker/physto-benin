@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js"
 import { verifyAdmin } from "@/lib/verify-admin"
+import { trouverClientExistant } from "@/lib/prospect-conversion.mjs"
 
 export const dynamic = "force-dynamic"
 
@@ -163,10 +164,26 @@ export async function POST(req) {
     if (errP || !prospect) return Response.json({ error: "Prospect introuvable" }, { status: 404 })
     if (prospect.devis_id) return Response.json({ ok: true, devisId: prospect.devis_id, already: true })
 
-    const { data: newClient, error: errC } = await supabase.from("clients").insert({
-      nom: prospect.nom, prenom: null, email: prospect.email || null, telephone: prospect.telephone || null,
-    }).select().single()
-    if (errC || !newClient) return Response.json({ error: "Erreur création client: " + (errC && errC.message) }, { status: 500 })
+    // Anti-doublon : réutiliser un client existant (même téléphone ou email)
+    // plutôt que d'en recréer un à chaque conversion. Sinon, insertion.
+    const { data: clientsExistants } = await supabase.from("clients").select("id, nom, telephone, email")
+    const clientMatch = trouverClientExistant(clientsExistants || [], prospect)
+    let clientId, clientReutilise = false
+    if (clientMatch) {
+      clientId = clientMatch.id
+      clientReutilise = true
+      // Compléter les coordonnées manquantes sans écraser l'existant.
+      const comp = {}
+      if (!clientMatch.email && prospect.email) comp.email = prospect.email
+      if (!clientMatch.telephone && prospect.telephone) comp.telephone = prospect.telephone
+      if (Object.keys(comp).length) await supabase.from("clients").update(comp).eq("id", clientMatch.id)
+    } else {
+      const { data: newClient, error: errC } = await supabase.from("clients").insert({
+        nom: prospect.nom, prenom: null, email: prospect.email || null, telephone: prospect.telephone || null,
+      }).select().single()
+      if (errC || !newClient) return Response.json({ error: "Erreur création client: " + (errC && errC.message) }, { status: 500 })
+      clientId = newClient.id
+    }
 
     // Prestation choisie à la conversion (sinon offre 3D par défaut).
     let prestation = PRESTATION_DEFAUT
@@ -175,7 +192,7 @@ export async function POST(req) {
 
     const numero = "DEV-GSE-" + new Date().getFullYear() + "-" + crypto.randomUUID().slice(0, 8).toUpperCase()
     const { data: newDevis, error: errD } = await supabase.from("devis").insert({
-      client_id: newClient.id,
+      client_id: clientId,
       numero,
       prestation,
       montant_net: 0,
@@ -197,11 +214,11 @@ export async function POST(req) {
     await supabase.from("admin_journal").insert({
       user_email: adminUser.email, user_nom: adminUser.email,
       action: "prospect_converti",
-      details: prospect.nom + " : prospect converti en devis " + numero,
+      details: prospect.nom + " : prospect converti en devis " + numero + (clientReutilise ? " (client existant réutilisé)" : " (nouveau client)"),
       devis_id: newDevis.id,
     })
 
-    return Response.json({ ok: true, devisId: newDevis.id })
+    return Response.json({ ok: true, devisId: newDevis.id, clientId: clientId, clientReutilise: clientReutilise })
   }
 
   if (action === "delete") {
