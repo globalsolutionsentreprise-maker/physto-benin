@@ -4,7 +4,7 @@ import { trouverClientExistant } from "@/lib/prospect-conversion.mjs"
 
 export const dynamic = "force-dynamic"
 
-const STATUTS = ["a_contacter", "contacte", "relance", "rdv", "gagne", "perdu"]
+const STATUTS = ["a_contacter", "contacte", "qualification", "relance", "rdv", "devis_transmis", "negociation", "gagne", "perdu"]
 const PRESTATION_DEFAUT = "Désinsectisation, Dératisation, Désinfection"
 
 export async function GET(req) {
@@ -118,9 +118,25 @@ export async function POST(req) {
       contact_nom: p.contact_nom || null, email: p.email || null,
       ville: p.ville || "Cotonou", adresse: p.adresse || null,
       source: p.source || "manuel", campagne: p.campagne || null,
+      montant_potentiel: (p.montant_potentiel === "" || p.montant_potentiel == null) ? null : Number(p.montant_potentiel),
+      besoin: p.besoin || null, commercial_email: p.commercial_email || null,
     }).select().single()
     if (error) return Response.json({ error: error.message }, { status: 500 })
     return Response.json({ ok: true, prospect: data })
+  }
+
+  if (action === "update_prospect") {
+    if (!body.id) return Response.json({ error: "id requis" }, { status: 400 })
+    const p = body.prospect || {}
+    const patch = {}
+    const champs = ["nom", "contact_nom", "telephone", "whatsapp", "email", "segment", "categorie", "ville", "adresse", "besoin", "commercial_email"]
+    for (const k of champs) if (k in p) patch[k] = (p[k] === "" ? null : p[k])
+    if ("montant_potentiel" in p) patch.montant_potentiel = (p.montant_potentiel === "" || p.montant_potentiel == null) ? null : Number(p.montant_potentiel)
+    if ("nom" in patch && !patch.nom) return Response.json({ error: "nom requis" }, { status: 400 })
+    if (!Object.keys(patch).length) return Response.json({ ok: true })
+    const { error } = await supabase.from("prospects").update(patch).eq("id", body.id)
+    if (error) return Response.json({ error: error.message }, { status: 500 })
+    return Response.json({ ok: true })
   }
 
   if (action === "bulk_import") {

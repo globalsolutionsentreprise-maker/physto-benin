@@ -12,8 +12,11 @@ const supabase = createClient(
 const STATUTS = [
   { key: "a_contacter", label: "À contacter", color: "#9db69d" },
   { key: "contacte", label: "Contacté", color: "#5ea0e0" },
+  { key: "qualification", label: "Qualification", color: "#6bb0b0" },
   { key: "relance", label: "Relancé", color: "#e0b32a" },
-  { key: "rdv", label: "RDV", color: "#c07be0" },
+  { key: "rdv", label: "RDV / visite", color: "#c07be0" },
+  { key: "devis_transmis", label: "Devis transmis", color: "#d9a441" },
+  { key: "negociation", label: "Négociation", color: "#cf8a5a" },
   { key: "gagne", label: "Gagné", color: "#33c06a" },
   { key: "perdu", label: "Perdu", color: "#e0685e" },
 ]
@@ -112,13 +115,16 @@ export default function ProspectionPage() {
   const [overCol, setOverCol] = useState(null)
   // Slice 3 : ajout manuel, import CSV, conversion avec choix de prestation.
   const [showAdd, setShowAdd] = useState(false)
-  const [addForm, setAddForm] = useState({ nom: "", contact_nom: "", segment: "", telephone: "", whatsapp: "", email: "", adresse: "", campagne: "" })
+  const [addForm, setAddForm] = useState({ nom: "", contact_nom: "", segment: "", telephone: "", whatsapp: "", email: "", adresse: "", campagne: "", montant_potentiel: "", besoin: "", commercial_email: "" })
   const [showImport, setShowImport] = useState(false)
   const [importRows, setImportRows] = useState([])
   const [importCampagne, setImportCampagne] = useState("")
   const [importInfo, setImportInfo] = useState("")
   const [convertFor, setConvertFor] = useState(null)
   const [convertPresta, setConvertPresta] = useState(["Désinsectisation", "Dératisation", "Désinfection"])
+  const [fCommercial, setFCommercial] = useState("")
+  const [editFor, setEditFor] = useState(null)
+  const [editForm, setEditForm] = useState({})
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -185,7 +191,16 @@ export default function ProspectionPage() {
   async function addProspect() {
     if (!addForm.nom.trim()) { setMsg("Nom requis"); return }
     const data = await post({ action: "add_prospect", prospect: addForm })
-    if (data && data.ok) { setShowAdd(false); setAddForm({ nom: "", contact_nom: "", segment: "", telephone: "", whatsapp: "", email: "", adresse: "", campagne: "" }); charger() }
+    if (data && data.ok) { setShowAdd(false); setAddForm({ nom: "", contact_nom: "", segment: "", telephone: "", whatsapp: "", email: "", adresse: "", campagne: "", montant_potentiel: "", besoin: "", commercial_email: "" }); charger() }
+  }
+  function ouvrirEdit(p) {
+    setEditForm({ nom: p.nom || "", contact_nom: p.contact_nom || "", telephone: p.telephone || "", email: p.email || "", commercial_email: p.commercial_email || "", montant_potentiel: p.montant_potentiel != null ? String(p.montant_potentiel) : "", besoin: p.besoin || "" })
+    setEditFor(p)
+  }
+  async function saveEdit() {
+    if (!editForm.nom.trim()) { setMsg("Nom requis"); return }
+    const data = await post({ action: "update_prospect", id: editFor.id, prospect: editForm })
+    if (data && data.ok) { setEditFor(null); charger() }
   }
   async function onImportFile(e) {
     const file = e.target.files && e.target.files[0]
@@ -219,6 +234,10 @@ export default function ProspectionPage() {
 
   if (!ready) return <div style={S.wrap}><p style={{ color: "#9db69d" }}>Chargement…</p></div>
 
+  // Filtre par commercial responsable (client-side) : options = commerciaux présents.
+  const commerciaux = [...new Set(prospects.map(p => p.commercial_email).filter(Boolean))].sort()
+  const vus = fCommercial ? prospects.filter(p => (p.commercial_email || "") === fCommercial) : prospects
+
   const filtersBar = (
     <>
       <div style={S.filters}>
@@ -234,6 +253,12 @@ export default function ProspectionPage() {
           <option value="">Toutes campagnes</option>
           {campagnes.map(c => <option key={c} value={c}>{c}</option>)}
         </select>
+        {commerciaux.length ? (
+          <select value={fCommercial} onChange={e => setFCommercial(e.target.value)} style={S.select}>
+            <option value="">Tous commerciaux</option>
+            {commerciaux.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+        ) : null}
         <button onClick={() => setFRelances(v => !v)} style={chip(fRelances, "#e0b32a")}>⏰ Relances du jour ({counts.relances_du_jour || 0})</button>
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Rechercher…" style={S.input} />
       </div>
@@ -299,7 +324,7 @@ export default function ProspectionPage() {
         {mode === "kanban" ? (
           <div style={S.board}>
             {STATUTS.map(col => {
-              const items = prospects.filter(p => p.statut === col.key)
+              const items = vus.filter(p => p.statut === col.key)
                 .sort((a, b) => (b.dernier_contact || "").localeCompare(a.dernier_contact || ""))
               return (
                 <div key={col.key}
@@ -323,6 +348,8 @@ export default function ProspectionPage() {
                           {p.categorie ? p.categorie : p.segment}
                           {p.contact_nom ? " · " + p.contact_nom : ""}
                           {p.telephone ? " · " + p.telephone : ""}
+                          {p.montant_potentiel ? " · 💰" + Number(p.montant_potentiel).toLocaleString("fr-FR") : ""}
+                          {p.commercial_email ? " · 👔" : ""}
                         </div>
                         {p.prochaine_relance ? <div style={{ ...S.krel, color: p.prochaine_relance <= today() ? "#e0b32a" : "#9db69d" }}>⏰ {p.prochaine_relance}</div> : null}
                         <div style={S.kactions}>
@@ -344,8 +371,8 @@ export default function ProspectionPage() {
           </div>
         ) : (
           <div style={S.list}>
-            {!loading && prospects.length === 0 ? <p style={{ color: "#9db69d" }}>Aucun prospect pour ces filtres.</p> : null}
-            {prospects.map(p => {
+            {!loading && vus.length === 0 ? <p style={{ color: "#9db69d" }}>Aucun prospect pour ces filtres.</p> : null}
+            {vus.map(p => {
               const digits = (p.telephone || "").replace(/\D/g, "")
               const relanceDue = p.prochaine_relance && p.prochaine_relance <= today()
               return (
@@ -363,6 +390,13 @@ export default function ProspectionPage() {
                       </div>
                       {p.prochaine_relance ? <div style={{ ...S.relance, color: relanceDue ? "#e0b32a" : "#9db69d" }}>⏰ Relance : {p.prochaine_relance}{relanceDue ? " (à faire)" : ""}</div> : null}
                       {p.motif_perdu ? <div style={S.motif}>Perdu : {p.motif_perdu}</div> : null}
+                      {(p.montant_potentiel || p.besoin || p.commercial_email) ? (
+                        <div style={{ fontSize: 12, color: "#9db69d", marginTop: 3 }}>
+                          {p.montant_potentiel ? "💰 " + Number(p.montant_potentiel).toLocaleString("fr-FR") + " FCFA" : ""}
+                          {p.besoin ? (p.montant_potentiel ? " · " : "") + "🎯 " + p.besoin : ""}
+                          {p.commercial_email ? " · 👔 " + p.commercial_email : ""}
+                        </div>
+                      ) : null}
                     </div>
                     <span style={{ ...S.badge, background: COLOR[p.statut] || "#555" }}>{LABEL[p.statut] || p.statut}</span>
                   </div>
@@ -378,6 +412,7 @@ export default function ProspectionPage() {
                     {p.devis_id
                       ? <a href="/admin" style={{ ...S.btn, background: "#33c06a", color: "#04310f" }}>Voir dans le CRM →</a>
                       : <button onClick={() => convertir(p)} style={{ ...S.btn, background: "#e0b32a", color: "#123420", fontWeight: 700 }}>Convertir en devis</button>}
+                    <button onClick={() => ouvrirEdit(p)} style={{ ...S.btn, background: "#1f3a2a", color: "#eef3ec" }}>✎ Éditer</button>
                     <button onClick={() => supprimer(p)} style={{ ...S.btn, background: "transparent", color: "#8a9a8a", border: "1px solid #2a4d38" }}>✕</button>
                   </div>
                 </div>
@@ -402,9 +437,31 @@ export default function ProspectionPage() {
             </select>
             <input placeholder="Adresse / zone" value={addForm.adresse} onChange={e => setAddForm(f => ({ ...f, adresse: e.target.value }))} style={S.field} />
             <input placeholder="Campagne" value={addForm.campagne} onChange={e => setAddForm(f => ({ ...f, campagne: e.target.value }))} style={S.field} />
+            <input placeholder="Montant potentiel (FCFA)" type="number" value={addForm.montant_potentiel} onChange={e => setAddForm(f => ({ ...f, montant_potentiel: e.target.value }))} style={S.field} />
+            <input placeholder="Besoin identifié" value={addForm.besoin} onChange={e => setAddForm(f => ({ ...f, besoin: e.target.value }))} style={S.field} />
+            <input placeholder="Commercial responsable (e-mail)" value={addForm.commercial_email} onChange={e => setAddForm(f => ({ ...f, commercial_email: e.target.value }))} style={S.field} />
             <div style={S.modalActions}>
               <button onClick={() => setShowAdd(false)} style={{ ...S.btn, background: "transparent", color: "#9db69d", border: "1px solid #2a4d38" }}>Annuler</button>
               <button onClick={addProspect} style={{ ...S.btn, background: "#e0b32a", color: "#123420", fontWeight: 700 }}>Ajouter</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {editFor ? (
+        <div style={S.overlay} onClick={() => setEditFor(null)}>
+          <div style={S.modal} onClick={e => e.stopPropagation()}>
+            <h3 style={S.modalTitle}>Modifier le prospect</h3>
+            <input placeholder="Nom *" value={editForm.nom} onChange={e => setEditForm(f => ({ ...f, nom: e.target.value }))} style={S.field} />
+            <input placeholder="Nom du contact" value={editForm.contact_nom} onChange={e => setEditForm(f => ({ ...f, contact_nom: e.target.value }))} style={S.field} />
+            <input placeholder="Téléphone" value={editForm.telephone} onChange={e => setEditForm(f => ({ ...f, telephone: e.target.value }))} style={S.field} />
+            <input placeholder="E-mail" value={editForm.email} onChange={e => setEditForm(f => ({ ...f, email: e.target.value }))} style={S.field} />
+            <input placeholder="Commercial responsable (e-mail)" value={editForm.commercial_email} onChange={e => setEditForm(f => ({ ...f, commercial_email: e.target.value }))} style={S.field} />
+            <input placeholder="Montant potentiel (FCFA)" type="number" value={editForm.montant_potentiel} onChange={e => setEditForm(f => ({ ...f, montant_potentiel: e.target.value }))} style={S.field} />
+            <input placeholder="Besoin identifié" value={editForm.besoin} onChange={e => setEditForm(f => ({ ...f, besoin: e.target.value }))} style={S.field} />
+            <div style={S.modalActions}>
+              <button onClick={() => setEditFor(null)} style={{ ...S.btn, background: "transparent", color: "#9db69d", border: "1px solid #2a4d38" }}>Annuler</button>
+              <button onClick={saveEdit} style={{ ...S.btn, background: "#e0b32a", color: "#123420", fontWeight: 700 }}>Enregistrer</button>
             </div>
           </div>
         </div>
