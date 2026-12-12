@@ -1745,6 +1745,12 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
   const [editingClient, setEditingClient] = React.useState(null)
   const [submittingClient, setSubmittingClient] = React.useState(false)
   const [clientDetail, setClientDetail] = React.useState(null)
+  // Phase 2 : établissements/sites (entités de premier rang) du client ouvert.
+  const [sites, setSites] = React.useState([])
+  const [sitesLoading, setSitesLoading] = React.useState(false)
+  const [siteModal, setSiteModal] = React.useState(null)
+  const [siteForm, setSiteForm] = React.useState({})
+  const [siteSaving, setSiteSaving] = React.useState(false)
   const [formClient, setFormClient] = React.useState({ prenom: "", nom: "", email: "", telephone: "", entreprise: "", adresse: "", bilingue: false, etiquettes_postes: "" })
   // Historique (journal Phase 2) des devis du client ouvert : chargé à l'ouverture
   // de la fiche, affiché par dossier dans renderDossier.
@@ -1764,6 +1770,10 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
       } catch (e) {}
     })()
     return function() { annule = true }
+  }, [clientDetail && clientDetail.id])
+  // Phase 2 : (re)charger les établissements à l'ouverture d'une fiche client.
+  React.useEffect(function() {
+    chargerSites(clientDetail && clientDetail.id)
   }, [clientDetail && clientDetail.id])
   const [pipelineExpanded, setPipelineExpanded] = React.useState(null)
   const [leads, setLeads] = React.useState([])
@@ -6009,6 +6019,135 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
     )
   }
 
+  // ── Phase 2 : établissements/sites (CRUD via /api/crm-data) ────────────────
+  async function chargerSites(clientId) {
+    if (!clientId) { setSites([]); return }
+    setSitesLoading(true)
+    try {
+      var res = await fetch("/api/crm-data", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: "get_sites", client_id: clientId }) })
+      var d = await res.json()
+      setSites(res.ok ? (d.sites || []) : [])
+    } catch (e) { setSites([]) }
+    setSitesLoading(false)
+  }
+  function ouvrirAjoutSite(cl) {
+    setSiteForm({ nom: "", type_site: "", adresse: "", ville: "", superficie: "", contact_nom: "", contact_tel: "", infos: "", statut: "actif" })
+    setSiteModal({ mode: "add", clientId: cl.id })
+  }
+  function ouvrirEditSite(s) {
+    setSiteForm({ nom: s.nom || "", type_site: s.type_site || "", adresse: s.adresse || "", ville: s.ville || "", superficie: s.superficie != null ? String(s.superficie) : "", contact_nom: s.contact_nom || "", contact_tel: s.contact_tel || "", infos: s.infos || "", statut: s.statut || "actif" })
+    setSiteModal({ mode: "edit", site: s })
+  }
+  async function sauvegarderSite() {
+    if (!siteForm.nom || !siteForm.nom.trim()) { alert("Nom du site requis"); return }
+    setSiteSaving(true)
+    var payload = Object.assign({ action: "save_site" }, siteForm)
+    if (siteModal.mode === "edit") payload.id = siteModal.site.id
+    else payload.client_id = siteModal.clientId
+    try {
+      var res = await fetch("/api/crm-data", { method: "POST", headers: await authHeaders(), body: JSON.stringify(payload) })
+      var d = await res.json()
+      if (!res.ok) { alert("Erreur : " + (d.error || "enregistrement du site")); setSiteSaving(false); return }
+      setSiteModal(null)
+      await chargerSites(clientDetail && clientDetail.id)
+    } catch (e) { alert("Erreur réseau") }
+    setSiteSaving(false)
+  }
+  async function supprimerSite(s) {
+    if (!window.confirm("Supprimer l'établissement « " + s.nom + " » ?")) return
+    try {
+      var res = await fetch("/api/crm-data", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: "delete_site", id: s.id }) })
+      var d = await res.json()
+      if (!res.ok) { alert("Erreur : " + (d.error || "suppression")); return }
+      await chargerSites(clientDetail && clientDetail.id)
+    } catch (e) { alert("Erreur réseau") }
+  }
+  function renderSitesSection(cl) {
+    var puce = function(st) {
+      var m = { actif: ['#166534', '#f0fdf4', 'Actif'], inactif: ['#92400e', '#fffbeb', 'Inactif'], archive: ['#6b7280', '#f3f4f6', 'Archivé'] }
+      var x = m[st] || m.actif
+      return React.createElement('span', { style: { fontSize: '10px', fontWeight: '700', padding: '2px 8px', borderRadius: '20px', color: x[0], background: x[1] } }, x[2])
+    }
+    return React.createElement('div', { style: { backgroundColor: '#fff', border: '1px solid #e8e6e0', borderRadius: '10px', padding: '14px 16px', marginBottom: '16px' } },
+      React.createElement('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' } },
+        React.createElement('div', { style: { fontSize: '11px', fontWeight: '700', color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em' } }, '🏢 Établissements / sites' + (sites.length ? ' (' + sites.length + ')' : '')),
+        React.createElement('button', { onClick: function() { ouvrirAjoutSite(cl) }, style: { backgroundColor: '#f4f7f4', color: '#1a6b38', border: '1.5px solid #bcd6c3', borderRadius: '6px', padding: '6px 12px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', fontFamily: 'inherit', ...roHide } }, '+ Site')
+      ),
+      sitesLoading
+        ? React.createElement('div', { style: { fontSize: '12px', color: '#888' } }, 'Chargement…')
+        : sites.length === 0
+          ? React.createElement('div', { style: { fontSize: '12px', color: '#aaa' } }, 'Aucun établissement enregistré. Un client peut en avoir plusieurs (ex. Agla et Hévié).')
+          : React.createElement('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '10px' } },
+              sites.map(function(s) {
+                return React.createElement('div', { key: s.id, style: { border: '1px solid #e8e6e0', borderRadius: '8px', padding: '10px 12px', background: '#faf9f6' } },
+                  React.createElement('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '4px' } },
+                    React.createElement('span', { style: { fontSize: '13px', fontWeight: '700', color: '#0a2e1a' } }, s.nom),
+                    puce(s.statut)
+                  ),
+                  React.createElement('div', { style: { fontSize: '11px', color: '#666', lineHeight: 1.5 } },
+                    ((s.type_site || '') + (s.type_site && (s.ville || s.adresse) ? ' · ' : '') + (s.ville || s.adresse || '')) || '—',
+                    s.superficie != null ? React.createElement('div', null, 'Superficie : ' + s.superficie + ' m²') : null,
+                    (s.contact_nom || s.contact_tel) ? React.createElement('div', null, '👤 ' + [s.contact_nom, s.contact_tel].filter(Boolean).join(' · ')) : null,
+                    s.infos ? React.createElement('div', { style: { color: '#888', marginTop: '2px' } }, s.infos) : null
+                  ),
+                  React.createElement('div', { style: { display: 'flex', gap: '6px', marginTop: '8px', ...roHide } },
+                    React.createElement('button', { onClick: function() { ouvrirEditSite(s) }, style: { background: 'none', border: '1px solid #cfe0f0', color: '#1e40af', borderRadius: '6px', padding: '4px 10px', fontSize: '11px', cursor: 'pointer', fontFamily: 'inherit' } }, '✏ Modifier'),
+                    React.createElement('button', { onClick: function() { supprimerSite(s) }, style: { background: 'none', border: '1px solid #fecaca', color: '#991b1b', borderRadius: '6px', padding: '4px 10px', fontSize: '11px', cursor: 'pointer', fontFamily: 'inherit' } }, '🗑 Suppr.')
+                  )
+                )
+              })
+            )
+    )
+  }
+  function renderSiteModal() {
+    if (!siteModal) return null
+    var inp = { width: '100%', padding: '9px 12px', border: '1.5px solid #e0ddd6', borderRadius: '6px', fontSize: '13px', fontFamily: 'inherit', boxSizing: 'border-box' }
+    var lbl = { display: 'block', fontSize: '11px', fontWeight: '700', color: '#888', marginBottom: '5px', textTransform: 'uppercase' }
+    var set = function(k, v) { setSiteForm(function(p) { return Object.assign({}, p, { [k]: v }) }) }
+    var champ = function(k, label, ph, type) {
+      return React.createElement('div', null,
+        React.createElement('label', { style: lbl }, label),
+        React.createElement('input', { type: type || 'text', value: siteForm[k] || '', onChange: function(e) { set(k, e.target.value) }, placeholder: ph || '', style: inp })
+      )
+    }
+    return React.createElement('div', { style: { position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }, onClick: function(e) { if (e.target === e.currentTarget) setSiteModal(null) } },
+      React.createElement('div', { style: { backgroundColor: '#fff', borderRadius: '12px', padding: '26px', width: '100%', maxWidth: '520px', maxHeight: '90vh', overflowY: 'auto' } },
+        React.createElement('div', { style: { fontSize: '16px', fontWeight: '700', color: '#0a2e1a', marginBottom: '16px' } }, siteModal.mode === 'edit' ? "✏️ Modifier l'établissement" : '🏢 Nouvel établissement'),
+        React.createElement('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
+          champ('nom', 'Nom du site *', 'Ex: Agla, Hévié, Bâtiment A'),
+          React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' } },
+            champ('type_site', 'Type de site', 'Hôtel, entrepôt, siège…'),
+            React.createElement('div', null,
+              React.createElement('label', { style: lbl }, 'Statut'),
+              React.createElement('select', { value: siteForm.statut || 'actif', onChange: function(e) { set('statut', e.target.value) }, style: inp },
+                React.createElement('option', { value: 'actif' }, 'Actif'),
+                React.createElement('option', { value: 'inactif' }, 'Inactif'),
+                React.createElement('option', { value: 'archive' }, 'Archivé')
+              )
+            )
+          ),
+          champ('adresse', 'Adresse', 'Rue, quartier…'),
+          React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' } },
+            champ('ville', 'Ville', 'Cotonou, Abomey-Calavi…'),
+            champ('superficie', 'Superficie (m²)', 'Ex: 700', 'number')
+          ),
+          React.createElement('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' } },
+            champ('contact_nom', 'Contact sur place', 'Nom'),
+            champ('contact_tel', 'Téléphone contact', '01…')
+          ),
+          React.createElement('div', null,
+            React.createElement('label', { style: lbl }, 'Infos utiles aux interventions'),
+            React.createElement('textarea', { rows: 3, value: siteForm.infos || '', onChange: function(e) { set('infos', e.target.value) }, placeholder: 'Accès, horaires, zones sensibles…', style: Object.assign({}, inp, { resize: 'vertical' }) })
+          )
+        ),
+        React.createElement('div', { style: { display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '18px' } },
+          React.createElement('button', { onClick: function() { setSiteModal(null) }, style: { background: 'none', border: '1px solid #e0ddd6', borderRadius: '6px', padding: '10px 18px', fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit' } }, 'Annuler'),
+          React.createElement('button', { onClick: sauvegarderSite, disabled: siteSaving, style: { backgroundColor: '#0a2e1a', color: '#d4a920', border: 'none', borderRadius: '6px', padding: '10px 22px', fontSize: '13px', fontWeight: '700', cursor: siteSaving ? 'default' : 'pointer', fontFamily: 'inherit' } }, siteSaving ? '…' : '💾 Enregistrer')
+        )
+      )
+    )
+  }
+
   function renderVueDevisClient() {
     if (!clientDetail) return null
     var cl = clientDetail
@@ -6340,6 +6479,7 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
           )
         })
       ),
+      renderSitesSection(cl),
       React.createElement('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' } },
         React.createElement('div', { style: { fontSize: '13px', fontWeight: '700', color: '#0a2e1a' } }, devisClient.length + ' dossier(s)'),
         React.createElement('div', { style: { display: 'flex', gap: '8px' } },
@@ -7465,7 +7605,8 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
     vue === "analyse" ? renderVueAnalyse() : null,
     vue === "contrats" ? renderVueContrats() : null,
     vue === "documents" ? renderVueDocuments() : null,
-    renderDepModal()
+    renderDepModal(),
+    renderSiteModal()
   )
 }
 
