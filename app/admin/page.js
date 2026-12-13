@@ -1752,6 +1752,11 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
   const [siteModal, setSiteModal] = React.useState(null)
   const [siteForm, setSiteForm] = React.useState({})
   const [siteSaving, setSiteSaving] = React.useState(false)
+  // Phase 3 : statut de cycle de vie du client ouvert + historique des changements.
+  const [statutClient, setStatutClient] = React.useState(null)
+  const [statutHist, setStatutHist] = React.useState([])
+  const [statutLoading, setStatutLoading] = React.useState(false)
+  const [statutSaving, setStatutSaving] = React.useState(false)
   const [formClient, setFormClient] = React.useState({ prenom: "", nom: "", email: "", telephone: "", entreprise: "", adresse: "", bilingue: false, etiquettes_postes: "" })
   // Historique (journal Phase 2) des devis du client ouvert : chargé à l'ouverture
   // de la fiche, affiché par dossier dans renderDossier.
@@ -1775,6 +1780,7 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
   // Phase 2 : (re)charger les établissements à l'ouverture d'une fiche client.
   React.useEffect(function() {
     chargerSites(clientDetail && clientDetail.id)
+    chargerStatut(clientDetail && clientDetail.id)
   }, [clientDetail && clientDetail.id])
   const [pipelineExpanded, setPipelineExpanded] = React.useState(null)
   const [leads, setLeads] = React.useState([])
@@ -6149,6 +6155,79 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
     )
   }
 
+  // ── Phase 3 : cycle de vie client (statut + historique des changements) ────
+  // Réutilise les actions API get_client_statut / set_client_statut et la table
+  // client_statut_historique (Inc.1). L'écriture est réservée à l'admin côté
+  // serveur (verifyAdminWrite) ; ici on masque aussi le contrôle pour la lecture.
+  const STATUT_META = {
+    prospect: { c: '#92400e', bg: '#fffbeb', label: 'Prospect' },
+    actif: { c: '#166534', bg: '#f0fdf4', label: 'Actif' },
+    inactif: { c: '#6b7280', bg: '#f3f4f6', label: 'Inactif' },
+    ancien: { c: '#991b1b', bg: '#fef2f2', label: 'Ancien' },
+  }
+  const STATUT_ORDRE = ['prospect', 'actif', 'inactif', 'ancien']
+  async function chargerStatut(clientId) {
+    if (!clientId) { setStatutClient(null); setStatutHist([]); return }
+    setStatutLoading(true)
+    try {
+      var res = await fetch("/api/crm-data", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: "get_client_statut", client_id: clientId }) })
+      var d = await res.json()
+      if (res.ok) { setStatutClient(d.statut || null); setStatutHist(d.historique || []) }
+      else { setStatutClient(null); setStatutHist([]) }
+    } catch (e) { setStatutClient(null); setStatutHist([]) }
+    setStatutLoading(false)
+  }
+  async function changerStatut(cl, nouveau) {
+    if (!cl || !nouveau || nouveau === statutClient) return
+    var lib = (STATUT_META[nouveau] && STATUT_META[nouveau].label) || nouveau
+    if (!window.confirm("Changer le statut de relation du client en « " + lib + " » ?")) return
+    setStatutSaving(true)
+    try {
+      var res = await fetch("/api/crm-data", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: "set_client_statut", client_id: cl.id, statut: nouveau }) })
+      var d = await res.json()
+      if (!res.ok) { alert("Erreur : " + (d.error || "changement de statut")); setStatutSaving(false); return }
+      await chargerStatut(cl.id)
+    } catch (e) { alert("Erreur réseau") }
+    setStatutSaving(false)
+  }
+  function badgeStatut(st) {
+    var m = st ? STATUT_META[st] : null
+    if (!m) return React.createElement('span', { style: { fontSize: '12px', fontWeight: '700', padding: '3px 12px', borderRadius: '20px', color: '#9a3412', background: '#fff7ed', border: '1px dashed #fdba74' } }, 'À qualifier')
+    return React.createElement('span', { style: { fontSize: '12px', fontWeight: '700', padding: '3px 12px', borderRadius: '20px', color: m.c, background: m.bg } }, m.label)
+  }
+  function renderStatutSection(cl) {
+    var fdt = function(s) { try { var dt = new Date(s); return dt.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: '2-digit' }) + ' ' + dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) } catch (e) { return s } }
+    return React.createElement('div', { style: { backgroundColor: '#fff', border: '1px solid #e8e6e0', borderRadius: '10px', padding: '14px 16px', marginBottom: '16px' } },
+      React.createElement('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: statutHist.length ? '12px' : '0' } },
+        React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } },
+          React.createElement('span', { style: { fontSize: '11px', fontWeight: '700', color: '#888', textTransform: 'uppercase', letterSpacing: '0.05em' } }, '🔄 Statut de relation'),
+          statutLoading ? React.createElement('span', { style: { fontSize: '12px', color: '#aaa' } }, '…') : badgeStatut(statutClient)
+        ),
+        canWrite !== false ? React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: '6px' } },
+          React.createElement('span', { style: { fontSize: '11px', color: '#888' } }, 'Changer :'),
+          React.createElement('select', { value: statutClient || '', disabled: statutSaving || statutLoading, onChange: function(e) { changerStatut(cl, e.target.value) }, style: { fontSize: '12px', padding: '5px 8px', border: '1px solid #e0ddd6', borderRadius: '6px', fontFamily: 'inherit', cursor: statutSaving ? 'wait' : 'pointer', background: '#fff' } },
+            React.createElement('option', { value: '', disabled: true }, 'À qualifier'),
+            STATUT_ORDRE.map(function(s) { return React.createElement('option', { key: s, value: s }, STATUT_META[s].label) })
+          ),
+          statutSaving ? React.createElement('span', { style: { fontSize: '11px', color: '#aaa' } }, 'enreg…') : null
+        ) : null
+      ),
+      statutHist.length > 0 ? React.createElement('div', { style: { borderTop: '1px solid #f0ede6', paddingTop: '10px' } },
+        React.createElement('div', { style: { fontSize: '10px', fontWeight: '700', color: '#aaa', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' } }, 'Historique des statuts'),
+        statutHist.map(function(h, i) {
+          return React.createElement('div', { key: h.id || i, style: { display: 'flex', gap: '8px', alignItems: 'center', fontSize: '12px', color: '#555', padding: '3px 0', flexWrap: 'wrap' } },
+            badgeStatut(h.ancien_statut),
+            React.createElement('span', { style: { color: '#aaa' } }, '→'),
+            badgeStatut(h.nouveau_statut),
+            React.createElement('span', { style: { color: '#888' } }, '· ' + fdt(h.created_at)),
+            h.user_email ? React.createElement('span', { style: { color: '#aaa' } }, '· ' + h.user_email) : null,
+            h.note ? React.createElement('span', { style: { color: '#888', fontStyle: 'italic' } }, '· ' + h.note) : null
+          )
+        })
+      ) : null
+    )
+  }
+
   // ── Phase 2 : historique client consolidé (agrégation LECTURE SEULE) ───────
   function renderHistoriqueSection(cl) {
     var ids = devisList.filter(function(d) { return d.client_id === cl.id }).map(function(d) { return d.id })
@@ -6529,6 +6608,7 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
           )
         })
       ),
+      renderStatutSection(cl),
       renderSitesSection(cl),
       renderHistoriqueSection(cl),
       React.createElement('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' } },
