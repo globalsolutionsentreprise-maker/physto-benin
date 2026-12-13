@@ -7,6 +7,7 @@ import { appendEnglishPage, DEVIS_EN, RAPPORT_INTERV_EN, CERT_EN } from "@/lib/d
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts"
 import { resumeContrat, dateFinContrat, paiementsParPassages } from "@/lib/contrat-analyse.mjs"
 import { clientMatchesQuery } from "@/lib/client-search.mjs"
+import { clientMatchStatut } from "@/lib/filtre-statut.mjs"
 import { synthDepenses, isInvestissement } from "@/lib/depenses-affaire.mjs"
 import { parseEtiquettes, mergeEtiquettes } from "@/lib/etiquettes.mjs"
 import { construireHistorique } from "@/lib/historique-client.mjs"
@@ -1645,6 +1646,8 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
   const [rechercheClient, setRechercheClient] = React.useState("")
   const [pageClients, setPageClients] = React.useState(1)
   const [pageSizeClients, setPageSizeClients] = React.useState(25)
+  // Phase 3 Inc.3 : filtre de la liste CRM par statut de cycle de vie (affichage seul).
+  const [filtreStatut, setFiltreStatut] = React.useState("tous")
   const [loading, setLoading] = React.useState(true)
   const [msg, setMsg] = React.useState("")
   const [filtre, setFiltre] = React.useState("tous")
@@ -5914,9 +5917,22 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
   }
 
   function renderVueClients() {
+    var STATUT_FILTRES = [
+      { v: "tous", label: "Tous les statuts" },
+      { v: "prospect", label: "Prospect" },
+      { v: "actif", label: "Actif" },
+      { v: "inactif", label: "Inactif" },
+      { v: "ancien", label: "Ancien" },
+      { v: "a_qualifier", label: "À qualifier" },
+    ]
     var clientsSeg = segFiltre(clients)
     var q = rechercheClient.trim()
-    var clientsFiltres = q ? clientsSeg.filter(function(c) { return clientMatchesQuery(c, rechercheClient) }) : clientsSeg
+    // Segment -> recherche -> (comptage par statut) -> filtre statut -> pagination.
+    var clientsRech = q ? clientsSeg.filter(function(c) { return clientMatchesQuery(c, rechercheClient) }) : clientsSeg
+    var tally = { tous: clientsRech.length, prospect: 0, actif: 0, inactif: 0, ancien: 0, a_qualifier: 0 }
+    clientsRech.forEach(function(c) { var k = c.statut || "a_qualifier"; if (tally[k] != null) tally[k]++ })
+    var clientsFiltres = clientsRech.filter(function(c) { return clientMatchStatut(c.statut, filtreStatut) })
+    var statutLabelCourant = (STATUT_FILTRES.find(function(f) { return f.v === filtreStatut }) || {}).label || "Tous les statuts"
     // Pagination côté client (toute la liste est déjà en mémoire). La page est clampée
     // au rendu : si le nombre de résultats baisse (suppression/filtre), on retombe sur
     // la dernière page valide, sans setState (pas de rendu superflu).
@@ -5945,6 +5961,20 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
           style: { width: "100%", boxSizing: "border-box", padding: "11px 38px 11px 38px", fontSize: "13px", fontFamily: "inherit", border: "1px solid #e0ddd6", borderRadius: "8px", backgroundColor: "#fff", outline: "none" }
         }),
         q ? React.createElement("button", { onClick: function() { setRechercheClient(""); setPageClients(1) }, "aria-label": "Effacer la recherche", style: { position: "absolute", right: "10px", top: "50%", transform: "translateY(-50%)", background: "none", border: "none", fontSize: "16px", color: "#999", cursor: "pointer", lineHeight: 1, padding: "4px" } }, "×") : null
+      ),
+      React.createElement("div", { style: { display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px", flexWrap: "wrap" } },
+        React.createElement("span", { style: { fontSize: "11px", fontWeight: "700", color: "#888", textTransform: "uppercase", letterSpacing: "0.05em", marginRight: "2px" } }, "Statut :"),
+        STATUT_FILTRES.map(function(f) {
+          var actif = filtreStatut === f.v
+          return React.createElement("button", {
+            key: f.v,
+            onClick: function() { setFiltreStatut(f.v); setPageClients(1) },
+            "aria-pressed": actif,
+            title: "Filtrer : " + f.label,
+            style: { fontSize: "12px", fontWeight: actif ? "700" : "600", padding: "5px 12px", borderRadius: "20px", cursor: "pointer", fontFamily: "inherit", border: "1px solid " + (actif ? "#0a2e1a" : "#e0ddd6"), background: actif ? "#0a2e1a" : "#fff", color: actif ? "#fff" : "#555" }
+          }, f.label + " (" + (tally[f.v] || 0) + ")")
+        }),
+        filtreStatut !== "tous" ? React.createElement("button", { onClick: function() { setFiltreStatut("tous"); setPageClients(1) }, title: "Revenir à tous les statuts", style: { fontSize: "12px", color: "#991b1b", background: "none", border: "none", cursor: "pointer", fontFamily: "inherit", textDecoration: "underline" } }, "× Tout afficher") : null
       ),
       showFormClient && React.createElement("div", { style: { backgroundColor: "#fafaf8", border: "2px solid #0a2e1a", borderRadius: "10px", padding: "24px", marginBottom: "20px" } },
         React.createElement("h4", { style: { margin: "0 0 4px", fontSize: "15px", fontWeight: "700", color: "#0a2e1a" } }, editingClient ? "Modifier le client" : (leadEnConversion ? "Convertir le lead en client" : "Ajouter un client")),
@@ -5979,7 +6009,10 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
       loading
         ? React.createElement("div", { style: { textAlign: "center", padding: "40px", color: "#888" } }, "Chargement...")
         : clientsFiltres.length === 0
-          ? React.createElement("div", { style: { textAlign: "center", padding: "40px", backgroundColor: "#fff", border: "1px solid #e8e6e0", borderRadius: "8px", color: "#888" } }, q ? "Aucun client ne correspond à « " + q + " »." : "Aucun client.")
+          ? React.createElement("div", { style: { textAlign: "center", padding: "40px", backgroundColor: "#fff", border: "1px solid #e8e6e0", borderRadius: "8px", color: "#888" } },
+              filtreStatut !== "tous"
+                ? ("Aucun client « " + statutLabelCourant + " »" + (q ? " pour « " + q + " »" : "") + ".")
+                : (q ? "Aucun client ne correspond à « " + q + " »." : "Aucun client."))
           : React.createElement("div", null, clientsPage.map(function(c) {
               var nbDevis = devisList.filter(function(d) { return d.client_id === c.id }).length
               var nbDocs = certsList.filter(function(cert) { return cert.client_id === c.id }).length + fichesList.filter(function(f) { return f.client_id === c.id }).length
