@@ -8,6 +8,7 @@ import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveCo
 import { resumeContrat, dateFinContrat, paiementsParPassages } from "@/lib/contrat-analyse.mjs"
 import { clientMatchesQuery } from "@/lib/client-search.mjs"
 import { clientMatchStatut } from "@/lib/filtre-statut.mjs"
+import { filtrerClients, repartitionStatuts, bornesPeriode, compterNouveauxClients, entreesSortiesActif, compterConversions, tauxConversion, indexDevisParId, DEBUT_SUIVI } from "@/lib/pilotage-cycle-vie.mjs"
 import { synthDepenses, isInvestissement } from "@/lib/depenses-affaire.mjs"
 import { parseEtiquettes, mergeEtiquettes } from "@/lib/etiquettes.mjs"
 import { construireHistorique } from "@/lib/historique-client.mjs"
@@ -1648,6 +1649,14 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
   const [pageSizeClients, setPageSizeClients] = React.useState(25)
   // Phase 3 Inc.3 : filtre de la liste CRM par statut de cycle de vie (affichage seul).
   const [filtreStatut, setFiltreStatut] = React.useState("tous")
+  // Phase 3 Inc.4A : pilotage du portefeuille (lecture seule).
+  const [piloData, setPiloData] = React.useState(null)
+  const [piloLoading, setPiloLoading] = React.useState(false)
+  const [piloErr, setPiloErr] = React.useState("")
+  const [piloPeriode, setPiloPeriode] = React.useState("mois")
+  const [piloDebut, setPiloDebut] = React.useState("")
+  const [piloFin, setPiloFin] = React.useState("")
+  const [piloInclureTest, setPiloInclureTest] = React.useState(false)
   const [loading, setLoading] = React.useState(true)
   const [msg, setMsg] = React.useState("")
   const [filtre, setFiltre] = React.useState("tous")
@@ -1730,6 +1739,7 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
   React.useEffect(function() {
     if ((vue === "finances" || vue === "analyse" || vue === "prospection" || vue === "execution") && !finData && !finLoading) chargerFinances()
     if (vue === "analyse") chargerLeadsTraites()   // pour l'encart « Leads perdus »
+    if (vue === "portefeuille" && !piloData && !piloLoading) chargerPilotage()
   }, [vue])
   React.useEffect(function() {
     db.from("parametres").select("valeur").eq("cle", "objectifs").maybeSingle().then(function(res) {
@@ -5710,7 +5720,7 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
   function renderOnglets() {
     var docsEnAttente = certsList.filter(function(c) { return !c.envoye }).length + fichesList.filter(function(f) { return !f.envoye }).length
     return React.createElement("div", { style: { display: "flex", gap: "4px", marginBottom: "24px", borderBottom: "2px solid #e8e6e0", paddingBottom: "0" } },
-      [["prospection", "🎯 Prospection"], ["execution", "🔧 Exécution"], ["clients", "Clients"], ["contrats", "Contrats"], ["devis", "Devis"], ["analyse", "Analyse"], ["documents", "Documents"], ["finances", "Finances"]].map(function(t) {
+      [["prospection", "🎯 Prospection"], ["execution", "🔧 Exécution"], ["clients", "Clients"], ["portefeuille", "📈 Portefeuille"], ["contrats", "Contrats"], ["devis", "Devis"], ["analyse", "Analyse"], ["documents", "Documents"], ["finances", "Finances"]].map(function(t) {
         var active = vue === t[0] || (vue === "devis-client" && t[0] === "clients")
         var badge = t[0] === "documents" && docsEnAttente > 0
           ? React.createElement("span", { style: { marginLeft: "6px", background: "#e65c00", color: "#fff", borderRadius: "10px", padding: "1px 6px", fontSize: "10px", fontWeight: "700" } }, docsEnAttente)
@@ -5912,6 +5922,92 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
           savingDevis ? "Enregistrement…" : (formDevis.modeTransmission === "email" ? "✏️ Modifier et renvoyer" : "✏️ Modifier et imprimer")
         ),
         React.createElement("button", { onClick: function() { setEditingDevis(null); setFormDevis({ clientId: "", prenom: "", nom: "", email: "", telephone: "", entreprise: "", prestation: "", prestations: [], lignes: [{ prestation: "", secteur: "", superficie: "", prixM2: "" }], superficie: "", prixM2: "", prixParPrestation: {}, superficieParPrestation: {}, description: "", montantBrut: "", remise: "", remiseType: "pct", modeTransmission: "email", pctAcompte: "60", conditionsPaiement: "Le règlement du solde peut se faire jusqu'à 2 semaines après l'intervention." }); if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" }) }, style: { background: "none", border: "1px solid #e0ddd6", borderRadius: "6px", padding: "10px 18px", fontSize: "13px", cursor: "pointer", fontFamily: "inherit" } }, "Annuler")
+      )
+    )
+  }
+
+  // ── Phase 3 Inc.4A : pilotage du portefeuille (lecture seule) ──────────────
+  async function chargerPilotage() {
+    setPiloLoading(true); setPiloErr("")
+    try {
+      var res = await fetch("/api/crm-data", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: "get_cycle_vie_pilotage" }) })
+      var d = await res.json()
+      if (!res.ok) { setPiloErr(d.error || "Lecture impossible"); setPiloLoading(false); return }
+      setPiloData({ historique: d.historique || [], prospects: d.prospects || [], devis: d.devis || [] })
+    } catch (e) { setPiloErr("Erreur réseau.") }
+    setPiloLoading(false)
+  }
+  function renderVuePortefeuille() {
+    var e = React.createElement
+    var META = Object.assign({ a_qualifier: { c: "#9a3412", bg: "#fff7ed", label: "À qualifier" } }, STATUT_META)
+    var ORDRE = ["actif", "prospect", "inactif", "ancien", "a_qualifier"]
+    var clientsBase = filtrerClients(clients, piloInclureTest)
+    var rep = repartitionStatuts(clientsBase)
+    var bornes = bornesPeriode(piloPeriode, undefined, piloDebut, piloFin)
+    var periodeValide = piloPeriode !== "perso" || (piloDebut && piloFin)
+    var nouveaux = periodeValide ? compterNouveauxClients(clientsBase, bornes) : null
+    var devisIdx = piloData ? indexDevisParId(piloData.devis) : {}
+    var es = (piloData && periodeValide) ? entreesSortiesActif(piloData.historique, bornes) : { entrees: null, sorties: null }
+    var conversions = (piloData && periodeValide) ? compterConversions(piloData.prospects, devisIdx, bornes) : null
+    var tx = piloData ? tauxConversion(piloData.prospects) : { gagne: 0, perdu: 0, taux: null }
+    var fdate = function(iso) { try { return new Date(iso + "T00:00:00").toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "2-digit" }) } catch (x) { return iso } }
+    var LABEL_PERIODE = { mois: "Ce mois-ci", trimestre: "Ce trimestre", annee: "Cette année", perso: "Période" }
+    var card = function(label, value, sub, accent) {
+      return e("div", { key: label, style: { backgroundColor: "#fff", border: "1px solid #f0f0f0", borderLeft: "3px solid " + (accent || "#1a6b38"), borderRadius: "10px", padding: "16px 18px", minHeight: "86px" } },
+        e("div", { style: { fontSize: "11px", fontWeight: "700", letterSpacing: "0.06em", textTransform: "uppercase", color: "#b0aca3", marginBottom: "8px" } }, label),
+        e("div", { style: { fontSize: "24px", fontWeight: "800", color: "#0a2e1a", lineHeight: 1.1 } }, value == null ? "—" : value),
+        sub ? e("div", { style: { fontSize: "12px", color: "#888", marginTop: "6px" } }, sub) : null
+      )
+    }
+    var pBtn = function(v, lbl) {
+      var actif = piloPeriode === v
+      return e("button", { key: v, onClick: function() { setPiloPeriode(v) }, style: { fontSize: "12px", fontWeight: actif ? "700" : "600", padding: "6px 14px", borderRadius: "20px", cursor: "pointer", fontFamily: "inherit", border: "1px solid " + (actif ? "#0a2e1a" : "#e0ddd6"), background: actif ? "#0a2e1a" : "#fff", color: actif ? "#fff" : "#555" } }, lbl)
+    }
+    var maxRep = Math.max.apply(null, ORDRE.map(function(k) { return rep[k] }).concat([1]))
+
+    return e("div", null,
+      e("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px", flexWrap: "wrap", gap: "10px" } },
+        e("strong", { style: { fontSize: "15px", color: "#111" } }, "📈 Portefeuille clients"),
+        e("button", { onClick: function() { chargerPilotage() }, style: { background: "none", border: "1px solid #e0ddd6", borderRadius: "6px", padding: "7px 12px", fontSize: "12px", cursor: "pointer", fontFamily: "inherit" } }, "↺ Actualiser")
+      ),
+      e("div", { style: { fontSize: "12px", color: "#8a6d3b", background: "#fcf8ee", border: "1px solid #f0e3c0", borderRadius: "8px", padding: "9px 12px", marginBottom: "16px" } },
+        "ℹ️ Suivi du cycle de vie démarré le " + fdate(DEBUT_SUIVI) + ". L'évolution (entrées/sorties) n'est comptée qu'à partir de cette date ; l'historique antérieur n'est pas reconstituable. L'événement de backfill initial est exclu des comptages."),
+      piloErr ? e("div", { style: { padding: "20px", color: "#991b1b", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "8px", marginBottom: "16px" } }, piloErr) : null,
+      piloLoading ? e("div", { style: { padding: "30px", textAlign: "center", color: "#888", fontSize: "13px" } }, "Chargement du pilotage…") : null,
+      // Contrôles période + comptes de test
+      e("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "14px" } },
+        e("span", { style: { fontSize: "11px", fontWeight: "700", color: "#888", textTransform: "uppercase", letterSpacing: "0.05em" } }, "Période :"),
+        pBtn("mois", "Mois"), pBtn("trimestre", "Trimestre"), pBtn("annee", "Année"), pBtn("perso", "Personnalisée"),
+        piloPeriode === "perso" ? e("input", { type: "date", value: piloDebut, onChange: function(ev) { setPiloDebut(ev.target.value) }, style: { fontSize: "12px", padding: "5px 8px", border: "1px solid #e0ddd6", borderRadius: "6px", fontFamily: "inherit" } }) : null,
+        piloPeriode === "perso" ? e("span", { style: { fontSize: "12px", color: "#888" } }, "→") : null,
+        piloPeriode === "perso" ? e("input", { type: "date", value: piloFin, onChange: function(ev) { setPiloFin(ev.target.value) }, style: { fontSize: "12px", padding: "5px 8px", border: "1px solid #e0ddd6", borderRadius: "6px", fontFamily: "inherit" } }) : null,
+        e("label", { style: { marginLeft: "auto", display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", color: "#555", cursor: "pointer" } },
+          e("input", { type: "checkbox", checked: piloInclureTest, onChange: function(ev) { setPiloInclureTest(ev.target.checked) }, style: { width: "15px", height: "15px", cursor: "pointer" } }),
+          "Inclure les comptes de test")
+      ),
+      piloPeriode === "perso" && !periodeValide ? e("div", { style: { fontSize: "12px", color: "#b45309", marginBottom: "12px" } }, "Choisissez une date de début et de fin.") : null,
+      // KPI cards
+      e("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "10px", marginBottom: "16px" } },
+        card("Total clients" + (piloInclureTest ? "" : " (hors test)"), rep.total, rep.a_qualifier ? rep.a_qualifier + " à qualifier" : null, "#0a2e1a"),
+        card("Clients actifs", rep.actif, "aujourd'hui", "#166534"),
+        card("Nouveaux clients", nouveaux, LABEL_PERIODE[piloPeriode], "#0C447C"),
+        card("Entrées / sorties actif", es.entrees == null ? "—" : (es.entrees + " / " + es.sorties), LABEL_PERIODE[piloPeriode] + " · hors backfill", "#7c3aed"),
+        card("Conversions prospects", conversions, LABEL_PERIODE[piloPeriode] + " · prospects gagnés", "#b45309"),
+        card("Taux de conversion", tx.taux == null ? "—" : (tx.taux + " %"), tx.gagne + " gagné(s) / " + tx.perdu + " perdu(s)", "#1a6b38")
+      ),
+      // Répartition par statut
+      e("div", { style: { backgroundColor: "#fff", border: "1px solid #e8e6e0", borderRadius: "10px", padding: "16px 18px" } },
+        e("div", { style: { fontSize: "11px", fontWeight: "700", color: "#888", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "12px" } }, "Répartition par statut de relation"),
+        ORDRE.map(function(k) {
+          var m = META[k]; var n = rep[k]; var pct = rep.total ? Math.round(n / rep.total * 100) : 0
+          return e("div", { key: k, style: { display: "flex", alignItems: "center", gap: "10px", marginBottom: "8px" } },
+            e("span", { style: { fontSize: "12px", fontWeight: "700", color: m.c, background: m.bg, borderRadius: "20px", padding: "3px 10px", width: "100px", textAlign: "center", flexShrink: 0 } }, m.label),
+            e("div", { style: { flex: 1, background: "#f3f2ee", borderRadius: "6px", height: "16px", overflow: "hidden" } },
+              e("div", { style: { width: (n / maxRep * 100) + "%", height: "100%", background: m.c, opacity: 0.75 } })),
+            e("span", { style: { fontSize: "13px", fontWeight: "700", color: "#0a2e1a", width: "70px", textAlign: "right", flexShrink: 0 } }, n + " · " + pct + "%")
+          )
+        }),
+        e("div", { style: { fontSize: "11px", color: "#aaa", marginTop: "6px" } }, "« À qualifier » = statut non renseigné (NULL) ; ce n'est pas un statut métier.")
       )
     )
   }
@@ -7761,6 +7857,7 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
     renderSegmentCRM(),
     renderOnglets(),
     vue === "clients" ? renderVueClients() : null,
+    vue === "portefeuille" ? renderVuePortefeuille() : null,
     vue === "devis-client" ? renderVueDevisClient() : null,
     vue === "devis" ? renderVueDevis() : null,
     vue === "prospection" ? renderVuePipeline("commercial") : null,

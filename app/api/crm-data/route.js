@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic"
 const CRM_READ_ACTIONS = new Set([
   "get_leads", "get_leads_traites", "get_clients", "get_encaissement_desync", "get_journal",
   "get_sites", "get_client_statut", "proposer_backfill_statuts",
+  "get_cycle_vie_pilotage",
 ])
 
 function mapStatut(statut) {
@@ -530,6 +531,18 @@ export async function POST(req) {
     const resume = { total: propositions.length, actif: 0, prospect: 0, incertains: 0 }
     for (const p of propositions) { resume[p.statutPropose] = (resume[p.statutPropose] || 0) + 1; if (!p.certain) resume.incertains++ }
     return Response.json({ propositions, resume, seuilInactifMois: seuilParam })
+  }
+
+  // Phase 3 Inc.4A : données de pilotage du cycle de vie (LECTURE SEULE, agrégation
+  // côté client via lib/pilotage-cycle-vie.mjs). Historique des statuts + prospects
+  // (pour la conversion) + dates de devis (pour dater une conversion). N'écrit RIEN.
+  if (action === "get_cycle_vie_pilotage") {
+    const [{ data: historique }, { data: prospects }, { data: devis }] = await Promise.all([
+      supabase.from("client_statut_historique").select("client_id, ancien_statut, nouveau_statut, user_email, created_at").order("created_at", { ascending: true }),
+      supabase.from("prospects").select("id, statut, created_at, dernier_contact, devis_id"),
+      supabase.from("devis").select("id, created_at"),
+    ])
+    return Response.json({ historique: historique || [], prospects: prospects || [], devis: devis || [] })
   }
 
   if (action === "delete_client") {
