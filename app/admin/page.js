@@ -10,6 +10,7 @@ import { clientMatchesQuery } from "@/lib/client-search.mjs"
 import { clientMatchStatut } from "@/lib/filtre-statut.mjs"
 import { filtrerClients, repartitionStatuts, bornesPeriode, compterNouveauxClients, entreesSortiesActif, compterConversions, tauxConversion, indexDevisParId, DEBUT_SUIVI } from "@/lib/pilotage-cycle-vie.mjs"
 import { calculerSuggestions } from "@/lib/suggestions-statut.mjs"
+import { fusionnerTimeline, compterClientsRelancesDues, relanceDue, LABEL_TYPE, LABEL_RELANCE } from "@/lib/interactions-client.mjs"
 import { synthDepenses, isInvestissement } from "@/lib/depenses-affaire.mjs"
 import { parseEtiquettes, mergeEtiquettes } from "@/lib/etiquettes.mjs"
 import { construireHistorique } from "@/lib/historique-client.mjs"
@@ -1747,6 +1748,7 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
     if (vue === "analyse") chargerLeadsTraites()   // pour l'encart « Leads perdus »
     if (vue === "portefeuille" && !piloData && !piloLoading) chargerPilotage()
     if (vue === "portefeuille" && !sugData && !sugLoading) chargerSuggestions()
+    if ((vue === "clients" || vue === "devis-client") && relancesGlob == null) chargerRelancesGlob()
   }, [vue])
   React.useEffect(function() {
     db.from("parametres").select("valeur").eq("cle", "objectifs").maybeSingle().then(function(res) {
@@ -1777,6 +1779,12 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
   const [statutHist, setStatutHist] = React.useState([])
   const [statutLoading, setStatutLoading] = React.useState(false)
   const [statutSaving, setStatutSaving] = React.useState(false)
+  // Phase 3 Inc.5 : journal d'interactions & relances du client ouvert + relances globales (compteur).
+  const [interClient, setInterClient] = React.useState([])
+  const [interLoading, setInterLoading] = React.useState(false)
+  const [interForm, setInterForm] = React.useState({ type: "appel", note: "", prochaine_relance: "" })
+  const [interSaving, setInterSaving] = React.useState(false)
+  const [relancesGlob, setRelancesGlob] = React.useState(null)
   const [formClient, setFormClient] = React.useState({ prenom: "", nom: "", email: "", telephone: "", entreprise: "", adresse: "", bilingue: false, etiquettes_postes: "" })
   // Historique (journal Phase 2) des devis du client ouvert : chargé à l'ouverture
   // de la fiche, affiché par dossier dans renderDossier.
@@ -1801,6 +1809,7 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
   React.useEffect(function() {
     chargerSites(clientDetail && clientDetail.id)
     chargerStatut(clientDetail && clientDetail.id)
+    chargerInteractions(clientDetail && clientDetail.id)
   }, [clientDetail && clientDetail.id])
   const [pipelineExpanded, setPipelineExpanded] = React.useState(null)
   const [leads, setLeads] = React.useState([])
@@ -6132,7 +6141,12 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
     var clientsPage = clientsFiltres.slice(startIdx, startIdx + sizeClients)
     return React.createElement("div", null,
       React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" } },
-        React.createElement("strong", { style: { fontSize: "15px", color: "#111" } }, clientsFiltres.length + (q ? " / " + clientsSeg.length : "") + " client(s)"),
+        React.createElement("div", { style: { display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" } },
+          React.createElement("strong", { style: { fontSize: "15px", color: "#111" } }, clientsFiltres.length + (q ? " / " + clientsSeg.length : "") + " client(s)"),
+          (relancesGlob && compterClientsRelancesDues(relancesGlob, undefined) > 0)
+            ? React.createElement("span", { title: "Clients avec une relance à traiter", style: { fontSize: "12px", fontWeight: "700", color: "#b45309", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "20px", padding: "3px 10px" } }, "⏰ " + compterClientsRelancesDues(relancesGlob, undefined) + " relance(s) client à faire")
+            : null
+        ),
         React.createElement("div", { style: { display: "flex", gap: "8px" } },
           React.createElement("button", { onClick: charger, style: { background: "none", border: "1px solid #e0ddd6", borderRadius: "6px", padding: "8px 14px", fontSize: "12px", cursor: "pointer", fontFamily: "inherit" } }, "↺"),
           React.createElement("button", { onClick: ouvrirAjoutClient, style: { backgroundColor: "#0a2e1a", color: "#fff", border: "none", borderRadius: "6px", padding: "10px 20px", fontSize: "13px", fontWeight: "700", cursor: "pointer", fontFamily: "inherit", ...roHide } }, "+ Nouveau client")
@@ -6449,6 +6463,96 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
     )
   }
 
+  // ── Phase 3 Inc.5 : journal d'interactions & relances client ───────────────
+  async function chargerInteractions(clientId) {
+    if (!clientId) { setInterClient([]); return }
+    setInterLoading(true)
+    try {
+      var res = await fetch("/api/crm-data", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: "get_client_interactions", client_id: clientId }) })
+      var d = await res.json()
+      setInterClient(res.ok ? (d.interactions || []) : [])
+    } catch (e) { setInterClient([]) }
+    setInterLoading(false)
+  }
+  async function chargerRelancesGlob() {
+    try {
+      var res = await fetch("/api/crm-data", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: "get_client_interactions" }) })
+      var d = await res.json()
+      setRelancesGlob(res.ok ? (d.interactions || []) : [])
+    } catch (e) { setRelancesGlob([]) }
+  }
+  async function ajouterInteraction(cl) {
+    if (!cl || interSaving) return
+    setInterSaving(true)
+    try {
+      var payload = { action: "add_client_interaction", client_id: cl.id, type: interForm.type, note: interForm.note || null, prochaine_relance: interForm.prochaine_relance || null }
+      var res = await fetch("/api/crm-data", { method: "POST", headers: await authHeaders(), body: JSON.stringify(payload) })
+      var d = await res.json()
+      if (!res.ok) { alert("Erreur : " + (d.error || "ajout de l'interaction")); setInterSaving(false); return }
+      setInterForm({ type: "appel", note: "", prochaine_relance: "" })
+      await chargerInteractions(cl.id)
+      await chargerRelancesGlob()
+    } catch (e) { alert("Erreur réseau") }
+    setInterSaving(false)
+  }
+  async function traiterRelance(cl, i, statut) {
+    var patch = { action: "update_relance", id: i.id, relance_statut: statut }
+    if (statut === "reportee") {
+      var nd = window.prompt("Reporter la relance à (AAAA-MM-JJ) :", i.prochaine_relance || "")
+      if (!nd) return
+      patch.prochaine_relance = nd
+    }
+    try {
+      var res = await fetch("/api/crm-data", { method: "POST", headers: await authHeaders(), body: JSON.stringify(patch) })
+      var d = await res.json()
+      if (!res.ok) { alert("Erreur : " + (d.error || "mise à jour de la relance")); return }
+      await chargerInteractions(cl.id)
+      await chargerRelancesGlob()
+    } catch (e) { alert("Erreur réseau") }
+  }
+  function renderInteractionsSection(cl) {
+    var e = React.createElement
+    var fj = function(s) { try { return new Date(s + "T00:00:00").toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "2-digit" }) } catch (x) { return s } }
+    var relances = interClient.filter(function(i) { return !!i.prochaine_relance })
+    var relChip = function(i) {
+      var due = relanceDue(i, undefined)
+      var col = i.relance_statut === "effectuee" ? "#6b7280" : (due ? "#b45309" : "#166534")
+      var bg = i.relance_statut === "effectuee" ? "#f3f4f6" : (due ? "#fffbeb" : "#f0fdf4")
+      return e("span", { style: { fontSize: "11px", fontWeight: "700", color: col, background: bg, borderRadius: "20px", padding: "2px 9px" } }, "⏰ " + (LABEL_RELANCE[i.relance_statut] || "À faire") + " · " + fj(i.prochaine_relance) + (due ? " (échue)" : ""))
+    }
+    var inp = { fontSize: "12px", padding: "7px 9px", border: "1px solid #e0ddd6", borderRadius: "6px", fontFamily: "inherit" }
+    return e("div", { style: { backgroundColor: "#fff", border: "1px solid #e8e6e0", borderRadius: "10px", padding: "14px 16px", marginBottom: "16px" } },
+      e("div", { style: { fontSize: "11px", fontWeight: "700", color: "#888", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "12px" } }, "📇 Interactions & relances" + (relances.length ? " · " + relances.length + " relance(s)" : "")),
+      // Formulaire d'ajout (admin seulement)
+      canWrite !== false ? e("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "flex-end", marginBottom: relances.length || interClient.length ? "14px" : "0", paddingBottom: "14px", borderBottom: "1px solid #f0ede6" } },
+        e("div", null,
+          e("label", { style: { display: "block", fontSize: "10px", color: "#888", marginBottom: "3px" } }, "Type"),
+          e("select", { value: interForm.type, onChange: function(ev) { setInterForm(Object.assign({}, interForm, { type: ev.target.value })) }, style: Object.assign({ background: "#fff", cursor: "pointer" }, inp) },
+            ["appel", "visite", "email", "note"].map(function(t) { return e("option", { key: t, value: t }, LABEL_TYPE[t]) }))
+        ),
+        e("div", { style: { flex: 1, minWidth: "180px" } },
+          e("label", { style: { display: "block", fontSize: "10px", color: "#888", marginBottom: "3px" } }, "Contenu de l'échange"),
+          e("input", { type: "text", value: interForm.note, onChange: function(ev) { setInterForm(Object.assign({}, interForm, { note: ev.target.value })) }, placeholder: "Résumé (optionnel)", style: Object.assign({ width: "100%", boxSizing: "border-box" }, inp) })
+        ),
+        e("div", null,
+          e("label", { style: { display: "block", fontSize: "10px", color: "#888", marginBottom: "3px" } }, "Prochaine relance"),
+          e("input", { type: "date", value: interForm.prochaine_relance, onChange: function(ev) { setInterForm(Object.assign({}, interForm, { prochaine_relance: ev.target.value })) }, style: inp })
+        ),
+        e("button", { disabled: interSaving, onClick: function() { ajouterInteraction(cl) }, style: { fontSize: "12px", fontWeight: "700", padding: "8px 16px", borderRadius: "6px", border: "none", cursor: interSaving ? "wait" : "pointer", fontFamily: "inherit", background: "#0a2e1a", color: "#fff" } }, interSaving ? "…" : "Enregistrer")
+      ) : null,
+      // Relances programmées avec actions de traitement explicite
+      relances.length === 0
+        ? e("div", { style: { fontSize: "12px", color: "#aaa" } }, "Aucune relance programmée.")
+        : e("div", null, relances.map(function(i) {
+            return e("div", { key: i.id, style: { display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", padding: "8px 0", borderBottom: "1px solid #f6f4ef" } },
+              relChip(i),
+              e("span", { style: { fontSize: "12px", color: "#555", flex: 1, minWidth: "120px" } }, (LABEL_TYPE[i.type] || i.type) + (i.note ? " · " + i.note : "")),
+              (canWrite !== false && i.relance_statut !== "effectuee") ? e("button", { onClick: function() { traiterRelance(cl, i, "effectuee") }, style: { fontSize: "11px", fontWeight: "700", padding: "5px 10px", borderRadius: "6px", border: "1px solid #bbf7d0", background: "#f0fdf4", color: "#166534", cursor: "pointer", fontFamily: "inherit" } }, "✓ Effectuée") : null,
+              (canWrite !== false && i.relance_statut !== "effectuee") ? e("button", { onClick: function() { traiterRelance(cl, i, "reportee") }, style: { fontSize: "11px", fontWeight: "600", padding: "5px 10px", borderRadius: "6px", border: "1px solid #e0ddd6", background: "#fff", color: "#555", cursor: "pointer", fontFamily: "inherit" } }, "⏭ Reporter") : null
+            )
+          }))
+    )
+  }
   // ── Phase 2 : historique client consolidé (agrégation LECTURE SEULE) ───────
   function renderHistoriqueSection(cl) {
     var ids = devisList.filter(function(d) { return d.client_id === cl.id }).map(function(d) { return d.id })
@@ -6464,7 +6568,10 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
       fiches: fichesList.filter(inIds),
       journal: journalDossier,
     })
-    var ICON = { devis: '📄', facture: '💰', contrat: '📑', intervention: '🔧', rapport_visite: '🔍', rapport_interv: '📊', certificat: '🏆', fiche: '📋', journal: '💬' }
+    // Inc.5 : fusionner les interactions du client dans la timeline unifiée.
+    events = fusionnerTimeline(events, interClient)
+    var ICON = { devis: '📄', facture: '💰', contrat: '📑', intervention: '🔧', rapport_visite: '🔍', rapport_interv: '📊', certificat: '🏆', fiche: '📋', journal: '💬', interaction: '📇' }
+    var RELCOL = { a_faire: '#b45309', reportee: '#b45309', effectuee: '#6b7280' }
     var fmt = function(n) { return Number(n || 0).toLocaleString('fr-FR') + ' FCFA' }
     var fj = function(s) { try { return new Date(s + 'T00:00:00').toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: '2-digit' }) } catch (e) { return s } }
     function voirDoc(e) {
@@ -6488,7 +6595,10 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
                   React.createElement('div', { style: { fontSize: '11px', color: '#666', marginTop: '2px', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
                     e.site ? React.createElement('span', { style: { background: '#f0f8f3', color: '#166534', borderRadius: '10px', padding: '1px 7px' } }, '🏢 ' + e.site) : null,
                     e.montant != null ? React.createElement('span', null, fmt(e.montant)) : null,
-                    e.statut ? React.createElement('span', { style: { color: '#888' } }, '· ' + e.statut) : null,
+                    (e.kind !== 'interaction' && e.statut) ? React.createElement('span', { style: { color: '#888' } }, '· ' + e.statut) : null,
+                    e.detail ? React.createElement('span', { style: { color: '#555' } }, e.detail) : null,
+                    (e.kind === 'interaction' && e.statut) ? React.createElement('span', { style: { color: '#aaa' } }, '· ' + e.statut) : null,
+                    (e.kind === 'interaction' && e.relance_statut) ? React.createElement('span', { style: { fontWeight: '700', color: (RELCOL[e.relance_statut] || '#888') } }, '⏰ ' + (LABEL_RELANCE[e.relance_statut] || '') + (e.prochaine_relance ? ' ' + fj(e.prochaine_relance) : '')) : null,
                     openable ? React.createElement('button', { onClick: function() { voirDoc(e) }, style: { background: 'none', border: '1px solid #cfe0f0', color: '#1e40af', borderRadius: '6px', padding: '2px 8px', fontSize: '10px', cursor: 'pointer', fontFamily: 'inherit' } }, '👁 Voir') : null
                   )
                 )
@@ -6830,6 +6940,7 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
         })
       ),
       renderStatutSection(cl),
+      renderInteractionsSection(cl),
       renderSitesSection(cl),
       renderHistoriqueSection(cl),
       React.createElement('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' } },

@@ -3,6 +3,7 @@ import { verifyAdmin, verifyAdminWrite } from "@/lib/verify-admin"
 import { datesPassages, planifierPassages, montantDuPassage, paiementsParPassages } from "@/lib/contrat-analyse.mjs"
 import { normaliserSite } from "@/lib/sites.mjs"
 import { classerClient, statutClientValide } from "@/lib/cycle-vie-client.mjs"
+import { validerAjoutInteraction, relanceStatutValide } from "@/lib/interactions-client.mjs"
 
 export const dynamic = "force-dynamic"
 
@@ -12,6 +13,7 @@ const CRM_READ_ACTIONS = new Set([
   "get_leads", "get_leads_traites", "get_clients", "get_encaissement_desync", "get_journal",
   "get_sites", "get_client_statut", "proposer_backfill_statuts",
   "get_cycle_vie_pilotage", "get_suggestions_statut_data",
+  "get_client_interactions",
 ])
 
 function mapStatut(statut) {
@@ -563,6 +565,46 @@ export async function POST(req) {
       if (pr && pr.valeur) { const n = Number(pr.valeur); if (Number.isFinite(n) && n > 0) seuilInactifMois = n }
     } catch (e) {}
     return Response.json({ clients: clientsRows || [], devis: devisRows || [], interventions: intervRows || [], seuilInactifMois })
+  }
+
+  // Phase 3 Inc.5 : journal d'interactions & relances CLIENT (distinct des relances
+  // de prospects). Lecture = admin + lecture ; écriture = admin seul. Le contenu
+  // (type, note, auteur, date) n'est jamais modifié : update_relance ne touche QUE
+  // l'état de relance, et aucune action ne supprime d'interaction.
+  if (action === "get_client_interactions") {
+    const { client_id } = body
+    let q = supabase.from("client_interactions").select("*")
+    if (client_id) q = q.eq("client_id", client_id).order("created_at", { ascending: false })
+    else q = q.not("prochaine_relance", "is", null) // vue globale : relances programmées (compteur)
+    const { data, error } = await q
+    if (error) return fail(error)
+    return Response.json({ interactions: data || [] })
+  }
+
+  if (action === "add_client_interaction") {
+    const v = validerAjoutInteraction(body)
+    if (!v.ok) return Response.json({ error: v.error }, { status: 400 })
+    const pr = body.prochaine_relance && String(body.prochaine_relance).trim() ? body.prochaine_relance : null
+    const row = { client_id: body.client_id, type: body.type, note: body.note || null, auteur_email: adminUser.email, prochaine_relance: pr }
+    const { data, error } = await supabase.from("client_interactions").insert(row).select().maybeSingle()
+    if (error) return fail(error)
+    return Response.json({ ok: true, interaction: data })
+  }
+
+  // Traitement EXPLICITE d'une relance : effectuée (clôture) ou reportée (nouvelle
+  // date). Ne modifie jamais le contenu de l'interaction. Admin seul.
+  if (action === "update_relance") {
+    const { id, relance_statut, prochaine_relance } = body
+    if (!id) return Response.json({ error: "id requis" }, { status: 400 })
+    if (!relanceStatutValide(relance_statut)) return Response.json({ error: "Statut de relance invalide" }, { status: 400 })
+    const patch = { relance_statut }
+    if (relance_statut === "reportee") {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(prochaine_relance || ""))) return Response.json({ error: "Nouvelle date de relance requise (AAAA-MM-JJ)" }, { status: 400 })
+      patch.prochaine_relance = prochaine_relance
+    }
+    const { error } = await supabase.from("client_interactions").update(patch).eq("id", id)
+    if (error) return fail(error)
+    return Response.json({ ok: true })
   }
 
   if (action === "delete_client") {
