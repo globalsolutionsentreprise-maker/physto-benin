@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic"
 const CRM_READ_ACTIONS = new Set([
   "get_leads", "get_leads_traites", "get_clients", "get_encaissement_desync", "get_journal",
   "get_sites", "get_client_statut", "proposer_backfill_statuts",
-  "get_cycle_vie_pilotage",
+  "get_cycle_vie_pilotage", "get_suggestions_statut_data",
 ])
 
 function mapStatut(statut) {
@@ -543,6 +543,26 @@ export async function POST(req) {
       supabase.from("devis").select("id, created_at"),
     ])
     return Response.json({ historique: historique || [], prospects: prospects || [], devis: devis || [] })
+  }
+
+  // Phase 3 Inc.4B : données brutes pour le calcul LIVE des suggestions de statut
+  // (lib/suggestions-statut.mjs, côté client). LECTURE SEULE, n'écrit RIEN. Fournit
+  // clients, devis (champs métier nécessaires aux règles), interventions (dates
+  // réelles + paiement) et le seuil de dormance paramétrable. Aucune suggestion
+  // n'est stockée : elle est recalculée à chaque appel et disparaît si sa condition
+  // n'est plus vraie.
+  if (action === "get_suggestions_statut_data") {
+    const [{ data: clientsRows }, { data: devisRows }, { data: intervRows }] = await Promise.all([
+      supabase.from("clients").select("id, nom, prenom, entreprise, statut"),
+      supabase.from("devis").select("id, client_id, statut, crm_statut, type_crm, date_debut_contrat, duree_contrat_mois, date_envoi, date_acceptation, date_facture_crm"),
+      supabase.from("interventions").select("devis_id, statut, date_intervention, montant_paye, date_paiement"),
+    ])
+    let seuilInactifMois = 12
+    try {
+      const { data: pr } = await supabase.from("parametres").select("valeur").eq("cle", "cycle_vie_inactif_mois").maybeSingle()
+      if (pr && pr.valeur) { const n = Number(pr.valeur); if (Number.isFinite(n) && n > 0) seuilInactifMois = n }
+    } catch (e) {}
+    return Response.json({ clients: clientsRows || [], devis: devisRows || [], interventions: intervRows || [], seuilInactifMois })
   }
 
   if (action === "delete_client") {

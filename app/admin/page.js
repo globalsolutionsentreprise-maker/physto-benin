@@ -9,6 +9,7 @@ import { resumeContrat, dateFinContrat, paiementsParPassages } from "@/lib/contr
 import { clientMatchesQuery } from "@/lib/client-search.mjs"
 import { clientMatchStatut } from "@/lib/filtre-statut.mjs"
 import { filtrerClients, repartitionStatuts, bornesPeriode, compterNouveauxClients, entreesSortiesActif, compterConversions, tauxConversion, indexDevisParId, DEBUT_SUIVI } from "@/lib/pilotage-cycle-vie.mjs"
+import { calculerSuggestions } from "@/lib/suggestions-statut.mjs"
 import { synthDepenses, isInvestissement } from "@/lib/depenses-affaire.mjs"
 import { parseEtiquettes, mergeEtiquettes } from "@/lib/etiquettes.mjs"
 import { construireHistorique } from "@/lib/historique-client.mjs"
@@ -1657,6 +1658,11 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
   const [piloDebut, setPiloDebut] = React.useState("")
   const [piloFin, setPiloFin] = React.useState("")
   const [piloInclureTest, setPiloInclureTest] = React.useState(false)
+  // Phase 3 Inc.4B : suggestions de révision de statut (live-only, intégrées au portefeuille).
+  const [sugData, setSugData] = React.useState(null)
+  const [sugLoading, setSugLoading] = React.useState(false)
+  const [sugErr, setSugErr] = React.useState("")
+  const [sugSaving, setSugSaving] = React.useState(null) // client_id en cours de validation
   const [loading, setLoading] = React.useState(true)
   const [msg, setMsg] = React.useState("")
   const [filtre, setFiltre] = React.useState("tous")
@@ -1740,6 +1746,7 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
     if ((vue === "finances" || vue === "analyse" || vue === "prospection" || vue === "execution") && !finData && !finLoading) chargerFinances()
     if (vue === "analyse") chargerLeadsTraites()   // pour l'encart « Leads perdus »
     if (vue === "portefeuille" && !piloData && !piloLoading) chargerPilotage()
+    if (vue === "portefeuille" && !sugData && !sugLoading) chargerSuggestions()
   }, [vue])
   React.useEffect(function() {
     db.from("parametres").select("valeur").eq("cle", "objectifs").maybeSingle().then(function(res) {
@@ -5937,6 +5944,89 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
     } catch (e) { setPiloErr("Erreur réseau.") }
     setPiloLoading(false)
   }
+  // Phase 3 Inc.4B : charge les données brutes pour le calcul LIVE des suggestions.
+  async function chargerSuggestions() {
+    setSugLoading(true); setSugErr("")
+    try {
+      var res = await fetch("/api/crm-data", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: "get_suggestions_statut_data" }) })
+      var d = await res.json()
+      if (!res.ok) { setSugErr(d.error || "Lecture impossible"); setSugLoading(false); return }
+      setSugData({ clients: d.clients || [], devis: d.devis || [], interventions: d.interventions || [], seuilInactifMois: d.seuilInactifMois || 12 })
+    } catch (e) { setSugErr("Erreur réseau.") }
+    setSugLoading(false)
+  }
+  // Validation admin d'une suggestion « prospect qualifié ». Re-contrôle sur données
+  // FRAÎCHES avant écriture (le client est-il toujours prospect ? la condition tient-elle
+  // encore ?), puis réutilise EXCLUSIVEMENT l'action set_client_statut (admin-only,
+  // trace auteur+historique). Aucune nouvelle méthode d'écriture de statut.
+  async function accepterSuggestion(clientId) {
+    setSugSaving(clientId)
+    try {
+      // 1-4. Recharger + recalculer sur données actuelles ; refuser si la condition a disparu.
+      var res = await fetch("/api/crm-data", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: "get_suggestions_statut_data" }) })
+      var d = await res.json()
+      if (!res.ok) { alert("Erreur : " + (d.error || "lecture")); setSugSaving(null); return }
+      var cli = (d.clients || []).find(function(c) { return c.id === clientId })
+      var frais = calculerSuggestions({ clients: d.clients || [], devis: d.devis || [], interventions: d.interventions || [], }, { seuilMois: d.seuilInactifMois || 12, inclureTest: true })
+      var toujours = frais.find(function(s) { return s.client_id === clientId && s.type === "prospect_qualifie" })
+      if (!cli || cli.statut !== "prospect" || !toujours) {
+        alert("Suggestion obsolète : le client n'est plus un prospect qualifié. La liste est actualisée.")
+        setSugData({ clients: d.clients || [], devis: d.devis || [], interventions: d.interventions || [], seuilInactifMois: d.seuilInactifMois || 12 })
+        setSugSaving(null); return
+      }
+      if (!window.confirm("Passer « " + toujours.nom + " » au statut Actif ?")) { setSugSaving(null); return }
+      // 5-6. Écriture via le mécanisme existant (historique + auteur de session).
+      var wr = await fetch("/api/crm-data", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: "set_client_statut", client_id: clientId, statut: "actif", note: "Suggestion 4B — prospect qualifié validé" }) })
+      var wd = await wr.json()
+      if (!wr.ok) { alert("Erreur : " + (wd.error || "changement de statut")); setSugSaving(null); return }
+      // 7. Recharger clients + suggestions + pilotage : la suggestion disparaît (live-only).
+      await charger()
+      await chargerSuggestions()
+      await chargerPilotage()
+    } catch (e) { alert("Erreur réseau") }
+    setSugSaving(null)
+  }
+  function renderSuggestions() {
+    var e = React.createElement
+    if (sugErr) return e("div", { style: { padding: "14px", color: "#991b1b", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "8px", marginBottom: "16px", fontSize: "13px" } }, sugErr)
+    if (!sugData) return sugLoading ? e("div", { style: { padding: "16px", textAlign: "center", color: "#888", fontSize: "13px" } }, "Chargement des suggestions…") : null
+    var sugs = calculerSuggestions({ clients: sugData.clients, devis: sugData.devis, interventions: sugData.interventions }, { seuilMois: sugData.seuilInactifMois, inclureTest: piloInclureTest })
+    var fdt = function(iso) { if (!iso) return ""; try { return new Date(iso + "T00:00:00").toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "2-digit" }) } catch (x) { return iso } }
+    var preuveTxt = function(p) { return p.label + (p.date ? " (" + fdt(p.date) + ")" : "") }
+    var qualifies = sugs.filter(function(s) { return s.type === "prospect_qualifie" })
+    var dormants = sugs.filter(function(s) { return s.type === "actif_dormant" })
+    var carte = function(s) {
+      var action
+      if (s.type === "prospect_qualifie") {
+        action = canWrite !== false
+          ? e("button", { disabled: sugSaving === s.client_id, onClick: function() { accepterSuggestion(s.client_id) }, style: { fontSize: "12px", fontWeight: "700", padding: "7px 14px", borderRadius: "6px", border: "none", cursor: sugSaving === s.client_id ? "wait" : "pointer", fontFamily: "inherit", background: "#166534", color: "#fff", flexShrink: 0 } }, sugSaving === s.client_id ? "…" : "Valider → Actif")
+          : null
+      } else {
+        action = e("button", { onClick: function() { var full = (clients || []).find(function(c) { return c.id === s.client_id }); if (full) voirDevisClient(full) }, style: { fontSize: "12px", fontWeight: "600", padding: "7px 14px", borderRadius: "6px", border: "1px solid #e0ddd6", cursor: "pointer", fontFamily: "inherit", background: "#fff", color: "#555", flexShrink: 0 } }, "Examiner la fiche")
+      }
+      var accent = s.type === "prospect_qualifie" ? "#166534" : "#b45309"
+      var bg = s.type === "prospect_qualifie" ? "#f0fdf4" : "#fffbeb"
+      return e("div", { key: s.client_id, style: { display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", background: bg, border: "1px solid " + (s.type === "prospect_qualifie" ? "#bbf7d0" : "#fde68a"), borderLeft: "3px solid " + accent, borderRadius: "8px", padding: "10px 14px", marginBottom: "8px" } },
+        e("div", { style: { flex: 1, minWidth: "200px" } },
+          e("div", { style: { fontSize: "13px", fontWeight: "700", color: "#111", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } }, e("span", null, s.nom), badgeStatut(s.statut_actuel || null)),
+          e("div", { style: { fontSize: "12px", color: "#555", marginTop: "3px" } }, s.raison),
+          s.preuves && s.preuves.length ? e("div", { style: { fontSize: "11px", color: "#888", marginTop: "3px" } }, "Preuves : " + s.preuves.map(preuveTxt).join(" · ")) : null
+        ),
+        action
+      )
+    }
+    return e("div", { style: { marginBottom: "16px" } },
+      e("div", { style: { fontSize: "11px", fontWeight: "700", color: "#888", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "10px" } }, "💡 Suggestions de révision" + (sugLoading ? " (actualisation…)" : "")),
+      (qualifies.length === 0 && dormants.length === 0)
+        ? e("div", { style: { fontSize: "12px", color: "#aaa", padding: "4px 0" } }, "Aucune suggestion active actuellement.")
+        : e("div", null,
+            qualifies.length ? e("div", { style: { fontSize: "12px", fontWeight: "700", color: "#166534", margin: "4px 0 6px" } }, "Prospects qualifiés — passage en actif à valider") : null,
+            qualifies.map(carte),
+            dormants.length ? e("div", { style: { fontSize: "12px", fontWeight: "700", color: "#b45309", margin: "10px 0 6px" } }, "Clients actifs sans activité récente — vigilance") : null,
+            dormants.map(carte)
+          )
+    )
+  }
   function renderVuePortefeuille() {
     var e = React.createElement
     var META = Object.assign({ a_qualifier: { c: "#9a3412", bg: "#fff7ed", label: "À qualifier" } }, STATUT_META)
@@ -5968,7 +6058,7 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
     return e("div", null,
       e("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px", flexWrap: "wrap", gap: "10px" } },
         e("strong", { style: { fontSize: "15px", color: "#111" } }, "📈 Portefeuille clients"),
-        e("button", { onClick: function() { chargerPilotage() }, style: { background: "none", border: "1px solid #e0ddd6", borderRadius: "6px", padding: "7px 12px", fontSize: "12px", cursor: "pointer", fontFamily: "inherit" } }, "↺ Actualiser")
+        e("button", { onClick: function() { chargerPilotage(); chargerSuggestions() }, style: { background: "none", border: "1px solid #e0ddd6", borderRadius: "6px", padding: "7px 12px", fontSize: "12px", cursor: "pointer", fontFamily: "inherit" } }, "↺ Actualiser")
       ),
       e("div", { style: { fontSize: "12px", color: "#8a6d3b", background: "#fcf8ee", border: "1px solid #f0e3c0", borderRadius: "8px", padding: "9px 12px", marginBottom: "16px" } },
         "ℹ️ Suivi du cycle de vie démarré le " + fdate(DEBUT_SUIVI) + ". L'évolution (entrées/sorties) n'est comptée qu'à partir de cette date ; l'historique antérieur n'est pas reconstituable. L'événement de backfill initial est exclu des comptages."),
@@ -5986,6 +6076,8 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
           "Inclure les comptes de test")
       ),
       piloPeriode === "perso" && !periodeValide ? e("div", { style: { fontSize: "12px", color: "#b45309", marginBottom: "12px" } }, "Choisissez une date de début et de fin.") : null,
+      // Phase 3 Inc.4B : suggestions de révision de statut (additif, live-only)
+      renderSuggestions(),
       // KPI cards
       e("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "10px", marginBottom: "16px" } },
         card("Total clients" + (piloInclureTest ? "" : " (hors test)"), rep.total, rep.a_qualifier ? rep.a_qualifier + " à qualifier" : null, "#0a2e1a"),
