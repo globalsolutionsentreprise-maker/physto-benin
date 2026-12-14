@@ -11,6 +11,7 @@ import { clientMatchStatut } from "@/lib/filtre-statut.mjs"
 import { filtrerClients, repartitionStatuts, bornesPeriode, compterNouveauxClients, entreesSortiesActif, compterConversions, tauxConversion, indexDevisParId, DEBUT_SUIVI } from "@/lib/pilotage-cycle-vie.mjs"
 import { calculerSuggestions } from "@/lib/suggestions-statut.mjs"
 import { fusionnerTimeline, compterClientsRelancesDues, relanceDue, LABEL_TYPE, LABEL_RELANCE } from "@/lib/interactions-client.mjs"
+import { calculerCentre, filtrerFenetre } from "@/lib/centre-actions.mjs"
 import { synthDepenses, isInvestissement } from "@/lib/depenses-affaire.mjs"
 import { parseEtiquettes, mergeEtiquettes } from "@/lib/etiquettes.mjs"
 import { construireHistorique } from "@/lib/historique-client.mjs"
@@ -1749,6 +1750,9 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
     if (vue === "portefeuille" && !piloData && !piloLoading) chargerPilotage()
     if (vue === "portefeuille" && !sugData && !sugLoading) chargerSuggestions()
     if ((vue === "clients" || vue === "devis-client") && relancesGlob == null) chargerRelancesGlob()
+    // Inc.6A : centre « À faire » — réutilise les loaders existants (aucune nouvelle API).
+    if (vue === "centre" && relancesGlob == null) chargerRelancesGlob()
+    if (vue === "centre" && !sugData && !sugLoading) chargerSuggestions()
   }, [vue])
   React.useEffect(function() {
     db.from("parametres").select("valeur").eq("cle", "objectifs").maybeSingle().then(function(res) {
@@ -1785,6 +1789,8 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
   const [interForm, setInterForm] = React.useState({ type: "appel", note: "", prochaine_relance: "" })
   const [interSaving, setInterSaving] = React.useState(false)
   const [relancesGlob, setRelancesGlob] = React.useState(null)
+  // Phase 3 Inc.6A : filtre de fenêtre du centre « À faire » (7/30/90 j).
+  const [centreFiltre, setCentreFiltre] = React.useState(90)
   const [formClient, setFormClient] = React.useState({ prenom: "", nom: "", email: "", telephone: "", entreprise: "", adresse: "", bilingue: false, etiquettes_postes: "" })
   // Historique (journal Phase 2) des devis du client ouvert : chargé à l'ouverture
   // de la fiche, affiché par dossier dans renderDossier.
@@ -5736,7 +5742,7 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
   function renderOnglets() {
     var docsEnAttente = certsList.filter(function(c) { return !c.envoye }).length + fichesList.filter(function(f) { return !f.envoye }).length
     return React.createElement("div", { style: { display: "flex", gap: "4px", marginBottom: "24px", borderBottom: "2px solid #e8e6e0", paddingBottom: "0" } },
-      [["prospection", "🎯 Prospection"], ["execution", "🔧 Exécution"], ["clients", "Clients"], ["portefeuille", "📈 Portefeuille"], ["contrats", "Contrats"], ["devis", "Devis"], ["analyse", "Analyse"], ["documents", "Documents"], ["finances", "Finances"]].map(function(t) {
+      [["centre", "✅ À faire"], ["prospection", "🎯 Prospection"], ["execution", "🔧 Exécution"], ["clients", "Clients"], ["portefeuille", "📈 Portefeuille"], ["contrats", "Contrats"], ["devis", "Devis"], ["analyse", "Analyse"], ["documents", "Documents"], ["finances", "Finances"]].map(function(t) {
         var active = vue === t[0] || (vue === "devis-client" && t[0] === "clients")
         var badge = t[0] === "documents" && docsEnAttente > 0
           ? React.createElement("span", { style: { marginLeft: "6px", background: "#e65c00", color: "#fff", borderRadius: "10px", padding: "1px 6px", fontSize: "10px", fontWeight: "700" } }, docsEnAttente)
@@ -6034,6 +6040,79 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
             dormants.length ? e("div", { style: { fontSize: "12px", fontWeight: "700", color: "#b45309", margin: "10px 0 6px" } }, "Clients actifs sans activité récente — vigilance") : null,
             dormants.map(carte)
           )
+    )
+  }
+  // Phase 3 Inc.6A : centre de pilotage « À faire ». Centralisation EN LECTURE de
+  // signaux existants (relances clients, contrats, suggestions 4B). Aucune nouvelle
+  // donnée, aucune écriture propre : réutilise traiterRelance / accepterSuggestion.
+  function ouvrirFicheParId(cid) { var full = (clients || []).find(function(c) { return c.id === cid }); if (full) voirDevisClient(full) }
+  function renderVueCentre() {
+    var e = React.createElement
+    var CLASSE = {
+      echu: { c: "#991b1b", bg: "#fef2f2", label: "Échu" },
+      aujourdhui: { c: "#b45309", bg: "#fffbeb", label: "Aujourd'hui" },
+      avenir: { c: "#0C447C", bg: "#eef4fb", label: "À venir" },
+      attente: { c: "#6b7280", bg: "#f3f4f6", label: "En attente" },
+    }
+    var prete = relancesGlob != null && sugData != null
+    var suggestions = sugData ? calculerSuggestions({ clients: sugData.clients, devis: sugData.devis, interventions: sugData.interventions }, { seuilMois: sugData.seuilInactifMois, inclureTest: false }) : []
+    var centre = calculerCentre({ devis: devisList, interactions: relancesGlob || [], suggestions: suggestions, clients: clients }, { plafondJours: 90 })
+    var echeancesVues = filtrerFenetre(centre.echeances, centreFiltre)
+    var fj = function(iso) { if (!iso) return ""; try { return new Date(iso + "T00:00:00").toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "2-digit" }) } catch (x) { return iso } }
+    var compteur = function(label, val, accent) {
+      return e("div", { key: label, style: { backgroundColor: "#fff", border: "1px solid #f0f0f0", borderLeft: "3px solid " + accent, borderRadius: "10px", padding: "14px 16px", minHeight: "70px" } },
+        e("div", { style: { fontSize: "11px", fontWeight: "700", letterSpacing: "0.05em", textTransform: "uppercase", color: "#b0aca3", marginBottom: "6px" } }, label),
+        e("div", { style: { fontSize: "22px", fontWeight: "800", color: "#0a2e1a" } }, val))
+    }
+    var fBtn = function(j, lbl) {
+      var on = centreFiltre === j
+      return e("button", { key: j, onClick: function() { setCentreFiltre(j) }, style: { fontSize: "12px", fontWeight: on ? "700" : "600", padding: "5px 12px", borderRadius: "20px", cursor: "pointer", fontFamily: "inherit", border: "1px solid " + (on ? "#0a2e1a" : "#e0ddd6"), background: on ? "#0a2e1a" : "#fff", color: on ? "#fff" : "#555" } }, lbl)
+    }
+    var ligne = function(it, idx, total) {
+      var m = CLASSE[it.classe] || CLASSE.attente
+      var actions = []
+      if (canWrite !== false && it.sousType === "relance_client") {
+        var cl = (clients || []).find(function(c) { return c.id === it.client_id }) || { id: it.client_id }
+        actions.push(e("button", { key: "ok", onClick: function() { traiterRelance(cl, { id: it.source_id, prochaine_relance: it.echeance }, "effectuee") }, style: { fontSize: "11px", fontWeight: "700", padding: "5px 10px", borderRadius: "6px", border: "1px solid #bbf7d0", background: "#f0fdf4", color: "#166534", cursor: "pointer", fontFamily: "inherit" } }, "✓ Effectuée"))
+        actions.push(e("button", { key: "rep", onClick: function() { traiterRelance(cl, { id: it.source_id, prochaine_relance: it.echeance }, "reportee") }, style: { fontSize: "11px", fontWeight: "600", padding: "5px 10px", borderRadius: "6px", border: "1px solid #e0ddd6", background: "#fff", color: "#555", cursor: "pointer", fontFamily: "inherit" } }, "⏭ Reporter"))
+      }
+      if (canWrite !== false && it.sousType === "suggestion_prospect" && it.statut_propose) {
+        actions.push(e("button", { key: "val", disabled: sugSaving === it.client_id, onClick: function() { accepterSuggestion(it.client_id) }, style: { fontSize: "11px", fontWeight: "700", padding: "5px 10px", borderRadius: "6px", border: "none", background: "#166534", color: "#fff", cursor: sugSaving === it.client_id ? "wait" : "pointer", fontFamily: "inherit" } }, sugSaving === it.client_id ? "…" : "Valider → Actif"))
+      }
+      actions.push(e("button", { key: "open", onClick: function() { ouvrirFicheParId(it.client_id) }, style: { fontSize: "11px", fontWeight: "600", padding: "5px 10px", borderRadius: "6px", border: "1px solid #e0ddd6", background: "#fff", color: "#555", cursor: "pointer", fontFamily: "inherit" } }, "Ouvrir la fiche"))
+      return e("div", { key: it.sousType + ":" + (it.source_id || idx), style: { display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", padding: "9px 0", borderBottom: idx < total - 1 ? "1px solid #f0ede6" : "none" } },
+        e("span", { style: { fontSize: "11px", fontWeight: "700", color: m.c, background: m.bg, borderRadius: "20px", padding: "2px 9px", width: "84px", textAlign: "center", flexShrink: 0 } }, m.label + (it.echeance ? " · " + fj(it.echeance) : "")),
+        e("div", { style: { flex: 1, minWidth: "160px" } },
+          e("div", { style: { fontSize: "13px", fontWeight: "700", color: "#111" } }, it.nom),
+          e("div", { style: { fontSize: "12px", color: "#666", marginTop: "2px" } }, it.detail)),
+        e("div", { style: { display: "flex", gap: "6px", flexWrap: "wrap", flexShrink: 0 } }, actions))
+    }
+    var section = function(titre, items, videMsg) {
+      return e("div", { style: { backgroundColor: "#fff", border: "1px solid #e8e6e0", borderRadius: "10px", padding: "14px 16px", marginBottom: "14px" } },
+        e("div", { style: { fontSize: "11px", fontWeight: "700", color: "#888", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: items.length ? "10px" : "0" } }, titre + (items.length ? " · " + items.length : "")),
+        items.length === 0
+          ? e("div", { style: { fontSize: "12px", color: "#aaa" } }, videMsg)
+          : e("div", null, items.map(function(it, i) { return ligne(it, i, items.length) })))
+    }
+    return e("div", null,
+      e("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px", flexWrap: "wrap", gap: "10px" } },
+        e("strong", { style: { fontSize: "15px", color: "#111" } }, "✅ À faire — centre de pilotage"),
+        e("button", { onClick: function() { chargerRelancesGlob(); chargerSuggestions() }, style: { background: "none", border: "1px solid #e0ddd6", borderRadius: "6px", padding: "7px 12px", fontSize: "12px", cursor: "pointer", fontFamily: "inherit" } }, "↺ Actualiser")),
+      e("div", { style: { fontSize: "12px", color: "#8a6d3b", background: "#fcf8ee", border: "1px solid #f0e3c0", borderRadius: "8px", padding: "9px 12px", marginBottom: "14px" } },
+        "ℹ️ Centralisation en lecture des signaux existants (relances clients, contrats, suggestions). Aucune décision n'est prise automatiquement : une échéance dépassée est à vérifier, pas à renouveler d'office."),
+      !prete ? e("div", { style: { padding: "12px", textAlign: "center", color: "#888", fontSize: "13px" } }, "Chargement du centre…") : null,
+      e("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "10px", marginBottom: "14px" } },
+        compteur("Actions à traiter", centre.compteurs.aTraiter, "#991b1b"),
+        compteur("Échéances à surveiller", centre.compteurs.echeances, "#0C447C"),
+        compteur("Points d'attention", centre.compteurs.attention, "#6b7280"),
+        compteur("Total échu", centre.compteurs.echusTotal, "#b45309")),
+      section("🔔 Actions à traiter", centre.aTraiter, "Rien à traiter pour le moment."),
+      e("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", margin: "4px 0 10px" } },
+        e("span", { style: { fontSize: "11px", fontWeight: "700", color: "#888", textTransform: "uppercase", letterSpacing: "0.05em" } }, "Fenêtre :"),
+        fBtn(7, "7 j"), fBtn(30, "30 j"), fBtn(90, "90 j"),
+        e("span", { style: { fontSize: "11px", color: "#aaa" } }, "(les échéances dépassées et sans date restent affichées)")),
+      section("📆 Échéances à surveiller", echeancesVues, "Aucune échéance dans la fenêtre."),
+      section("👁 Points d'attention", centre.attention, "Aucun point d'attention.")
     )
   }
   function renderVuePortefeuille() {
@@ -8060,6 +8139,7 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
     renderSegmentCRM(),
     renderOnglets(),
     vue === "clients" ? renderVueClients() : null,
+    vue === "centre" ? renderVueCentre() : null,
     vue === "portefeuille" ? renderVuePortefeuille() : null,
     vue === "devis-client" ? renderVueDevisClient() : null,
     vue === "devis" ? renderVueDevis() : null,
