@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react"
 import { createClient } from "@supabase/supabase-js"
+import { trierParPriorite } from "@/lib/pilotage-prospects.mjs"
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -108,6 +109,9 @@ export default function ProspectionPage() {
   const [fSegment, setFSegment] = useState("")
   const [fCampagne, setFCampagne] = useState("")
   const [fRelances, setFRelances] = useState(false)
+  // Inc.6B : filtre "sans activité récente" + tri par priorité (vue Liste).
+  const [fStale, setFStale] = useState(false)
+  const [triPriorite, setTriPriorite] = useState(false)
   const [q, setQ] = useState("")
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState("")
@@ -143,6 +147,7 @@ export default function ProspectionPage() {
     if (fSegment) params.set("segment", fSegment)
     if (fCampagne) params.set("campagne", fCampagne)
     if (fRelances) params.set("relances", "1")
+    if (fStale) params.set("stale", "1")
     if (q.trim()) params.set("q", q.trim())
     try {
       const res = await fetch("/api/prospection?" + params.toString(), { headers: { "Authorization": "Bearer " + token } })
@@ -153,7 +158,7 @@ export default function ProspectionPage() {
       setCampagnes(data.campagnes || [])
     } catch (e) { setMsg("Erreur réseau") }
     setLoading(false)
-  }, [token, mode, fStatut, fSegment, fCampagne, fRelances, q])
+  }, [token, mode, fStatut, fSegment, fCampagne, fRelances, fStale, q])
 
   useEffect(() => { if (ready) charger() }, [ready, charger])
 
@@ -260,10 +265,12 @@ export default function ProspectionPage() {
           </select>
         ) : null}
         <button onClick={() => setFRelances(v => !v)} style={chip(fRelances, "#e0b32a")}>⏰ Relances du jour ({counts.relances_du_jour || 0})</button>
+        <button onClick={() => setFStale(v => !v)} style={chip(fStale, "#cf8a5a")}>💤 Sans activité ({counts.sans_activite || 0})</button>
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Rechercher…" style={S.input} />
       </div>
       {mode === "liste" ? (
         <div style={S.filters}>
+          <button onClick={() => setTriPriorite(v => !v)} style={chip(triPriorite, "#e0b32a")}>↕ Priorité</button>
           <button onClick={() => setFStatut("")} style={chip(!fStatut)}>Tous ({counts.total || 0})</button>
           {STATUTS.map(s => (
             <button key={s.key} onClick={() => setFStatut(fStatut === s.key ? "" : s.key)} style={chip(fStatut === s.key, s.color)}>
@@ -297,6 +304,9 @@ export default function ProspectionPage() {
                   { label: "Gagné", value: g, color: COLOR.gagne },
                   { label: "Taux conv.", value: conv, color: "#e0b32a" },
                   { label: "Relances du jour", value: counts.relances_du_jour || 0, color: enRetard ? "#e0685e" : "#9db69d" },
+                  { label: "Sans activité", value: counts.sans_activite || 0, color: "#cf8a5a" },
+                  { label: "Opportunités", value: counts.opportunites_ouvertes || 0, color: COLOR.negociation },
+                  { label: "Pipeline (F)", value: (counts.valeur_pipeline || 0).toLocaleString("fr-FR"), color: COLOR.devis_transmis },
                 ]
                 return pills.map(p => (
                   <span key={p.label} style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "5px 10px", fontSize: 12, color: "#eef3ec" }}>
@@ -372,7 +382,7 @@ export default function ProspectionPage() {
         ) : (
           <div style={S.list}>
             {!loading && vus.length === 0 ? <p style={{ color: "#9db69d" }}>Aucun prospect pour ces filtres.</p> : null}
-            {vus.map(p => {
+            {(triPriorite ? trierParPriorite(vus, counts.seuil_inactif_jours, today()) : vus).map(p => {
               const digits = (p.telephone || "").replace(/\D/g, "")
               const relanceDue = p.prochaine_relance && p.prochaine_relance <= today()
               return (

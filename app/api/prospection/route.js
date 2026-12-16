@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js"
 import { verifyAdmin } from "@/lib/verify-admin"
 import { trouverClientExistant } from "@/lib/prospect-conversion.mjs"
+import { compterSansActivite, agregerOpportunites, seuilInactif, prospectSansActivite } from "@/lib/pilotage-prospects.mjs"
 
 export const dynamic = "force-dynamic"
 
@@ -19,28 +20,44 @@ export async function GET(req) {
     const segment = url.searchParams.get("segment")
     const campagne = url.searchParams.get("campagne")
     const relances = url.searchParams.get("relances") === "1"
+    const stale = url.searchParams.get("stale") === "1" // Inc.6B : sans activité récente
     const q = (url.searchParams.get("q") || "").trim()
+
+    // Inc.6B : seuil d'inactivité (paramètre prospect_inactif_jours, défaut 14).
+    let seuil = 14
+    try {
+      const { data: pr } = await supabase.from("parametres").select("valeur").eq("cle", "prospect_inactif_jours").maybeSingle()
+      seuil = seuilInactif(pr && pr.valeur)
+    } catch (e) { seuil = seuilInactif(null) }
+    const today = new Date().toISOString().split("T")[0]
 
     let query = supabase.from("prospects").select("*")
     if (statut && STATUTS.includes(statut)) query = query.eq("statut", statut)
     if (segment) query = query.eq("segment", segment)
     if (campagne) query = query.eq("campagne", campagne)
-    if (relances) query = query.not("prochaine_relance", "is", null).lte("prochaine_relance", new Date().toISOString().split("T")[0])
+    if (relances) query = query.not("prochaine_relance", "is", null).lte("prochaine_relance", today)
     if (q) query = query.or(`nom.ilike.%${q}%,telephone.ilike.%${q}%,email.ilike.%${q}%`)
     query = query.order("created_at", { ascending: false })
 
-    const { data: prospects, error } = await query
+    const { data: prospectsRaw, error } = await query
     if (error) return Response.json({ error: error.message }, { status: 500 })
+    // Inc.6B : filtre "sans activité récente" appliqué en JS (cohérent avec le compteur).
+    const prospects = stale ? (prospectsRaw || []).filter(p => prospectSansActivite(p, seuil, today)) : (prospectsRaw || [])
 
-    // Compteurs par statut (pour l'en-tête) + relances du jour, sur toute la base.
-    const { data: all } = await supabase.from("prospects").select("statut, prochaine_relance")
+    // Compteurs par statut (pour l'en-tête) + relances du jour + Inc.6B (sans activité,
+    // opportunités ouvertes, valeur pipeline), sur toute la base.
+    const { data: all } = await supabase.from("prospects").select("statut, prochaine_relance, dernier_contact, montant_potentiel")
     const counts = { total: (all || []).length, relances_du_jour: 0 }
     for (const s of STATUTS) counts[s] = 0
-    const today = new Date().toISOString().split("T")[0]
     for (const p of (all || [])) {
       if (p.statut in counts) counts[p.statut]++
       if (p.prochaine_relance && p.prochaine_relance <= today) counts.relances_du_jour++
     }
+    counts.sans_activite = compterSansActivite(all || [], seuil, today)
+    const opp = agregerOpportunites(all || [])
+    counts.opportunites_ouvertes = opp.ouvertes
+    counts.valeur_pipeline = opp.valeurPipeline
+    counts.seuil_inactif_jours = seuil
     // Liste des campagnes distinctes pour le filtre.
     const { data: camps } = await supabase.from("prospects").select("campagne").not("campagne", "is", null)
     const campagnesSet = [...new Set((camps || []).map(c => c.campagne))]
