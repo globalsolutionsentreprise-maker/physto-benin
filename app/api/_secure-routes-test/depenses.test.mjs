@@ -16,7 +16,7 @@ function reqGet(action, headers) { const h = headers || { authorization: "Bearer
 const SUBMITTER = { role: "commercial", permissions: { "read:depenses": true, "create:depenses": true, "update:depenses": true }, db: {} };
 const READER_ONLY = { role: "commercial", permissions: { "read:clients": true }, db: {} };
 const LECTURE = { isActiveAdmin: true };
-const ADMIN = { isAdmin: true, db: { depenses_soumissions: { id: "s1", statut: "soumise", devis_id: null } } };
+const ADMIN = { isAdmin: true, db: { depenses_soumissions: { id: "s1", statut: "soumise", devis_id: null } }, rpcReturn: { id: "s1", statut: "validee", depense_id: "c1" } };
 
 // ---- Non authentifié ----
 test("non authentifié -> 401", async () => { __config({}); __reset(); const r = await POST(reqPost({ action: "submit_depense" }, {})); assert.equal(r.status, 401); });

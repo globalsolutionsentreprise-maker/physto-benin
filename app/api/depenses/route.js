@@ -1,10 +1,7 @@
 import { createClient } from "@supabase/supabase-js"
 import { verifyAdmin } from "@/lib/verify-admin"
 import { autoriseAction } from "@/lib/permissions.mjs"
-import {
-  categorieSoumissionValide, editableParSoumetteur, appliquerDecision,
-  tableComptable, ligneComptable,
-} from "@/lib/workflow-depenses.mjs"
+import { categorieSoumissionValide, editableParSoumetteur, appliquerDecision } from "@/lib/workflow-depenses.mjs"
 
 export const dynamic = "force-dynamic"
 
@@ -104,22 +101,29 @@ export async function POST(req) {
   // ── DG : décider (valider / rejeter / corriger). Réservé admin. ──
   if (action === "decider_depense") {
     if (user.acces_role !== "admin") return Response.json({ error: "Validation réservée au DG." }, { status: 403 })
-    const { data: cur } = await supabase.from("depenses_soumissions").select(SEL).eq("id", body.id).maybeSingle()
+    const { data: cur } = await supabase.from("depenses_soumissions").select("statut").eq("id", body.id).maybeSingle()
     if (!cur) return Response.json({ error: "Introuvable." }, { status: 404 })
     const dec = appliquerDecision(cur.statut, body.decision, body.motif)
     if (!dec.ok) return Response.json({ error: dec.erreur }, { status: 409 })
-    const patch = { statut: dec.statut, decideur: user.email, decide_at: now, motif: body.motif || null, updated_at: now }
-    // VALIDATION : créer la ligne comptable (une seule fois) qui alimente les consolidations.
+
     if (dec.statut === "validee") {
-      const table = tableComptable(cur)
-      const { data: ligne, error: eIns } = await supabase.from(table).insert(ligneComptable(cur)).select("id").single()
-      if (eIns) return Response.json({ error: "Comptabilisation impossible : " + eIns.message }, { status: 400 })
-      patch.depense_table = table
-      patch.depense_id = ligne.id
+      // ATOMIQUE : verrou + garde + écriture comptable + validation en UNE transaction (fonction SQL).
+      // Idempotent : un 2e appel (double-clic / concurrence) ne crée pas de 2e écriture.
+      const { data: s, error } = await supabase.rpc("valider_depense_soumission", { p_id: body.id, p_decideur: user.email })
+      if (error) return Response.json({ error: "Comptabilisation impossible : " + error.message }, { status: 400 })
+      const row = Array.isArray(s) ? s[0] : s
+      if (!row || row.statut !== "validee") return Response.json({ error: "Dépense déjà décidée.", depense: row }, { status: 409 })
+      return Response.json({ ok: true, depense: row })
     }
-    const { data, error } = await supabase.from("depenses_soumissions").update(patch).eq("id", body.id).select(SEL).single()
+
+    // Rejet / correction : pas d'écriture comptable. Mise à jour GARDÉE sur statut='soumise'
+    // (0 ligne => déjà décidée entre-temps : on refuse plutôt que d'écraser une décision).
+    const { data, error } = await supabase.from("depenses_soumissions")
+      .update({ statut: dec.statut, decideur: user.email, decide_at: now, motif: body.motif || null, updated_at: now })
+      .eq("id", body.id).eq("statut", "soumise").select(SEL)
     if (error) return Response.json({ error: error.message }, { status: 400 })
-    return Response.json({ ok: true, depense: data })
+    if (!data || !data.length) return Response.json({ error: "Dépense déjà décidée." }, { status: 409 })
+    return Response.json({ ok: true, depense: data[0] })
   }
 
   // ── Justificatif : upload (soumetteur) ou URL signée (DG/propriétaire) ──

@@ -79,6 +79,46 @@ CREATE POLICY "ds_update_admin" ON "public"."depenses_soumissions" FOR UPDATE TO
 CREATE POLICY "ds_delete_admin" ON "public"."depenses_soumissions" FOR DELETE TO "authenticated"
   USING ( "public"."is_admin"() );
 
+-- VALIDATION ATOMIQUE : verrou de ligne + garde d'état + écriture comptable + mise à jour de
+-- la soumission, le tout dans UNE transaction (le corps de fonction). Garantit :
+--  - atomicité (tout ou rien) : si l'insertion comptable échoue, rien n'est validé ;
+--  - une seule écriture comptable par soumission (garde statut='soumise' + depense_id IS NULL
+--    + FOR UPDATE contre les validations concurrentes / doubles clics) ;
+--  - idempotence : une soumission déjà décidée est renvoyée telle quelle, sans 2e écriture.
+-- EXECUTE réservé à service_role : l'API (après contrôle acces_role='admin') est seule à l'appeler ;
+-- un commercial ne peut donc PAS l'invoquer en direct pour s'auto-valider.
+CREATE OR REPLACE FUNCTION "public"."valider_depense_soumission"("p_id" "uuid", "p_decideur" "text")
+  RETURNS "public"."depenses_soumissions"
+  LANGUAGE "plpgsql" SECURITY DEFINER SET "search_path" TO ''
+  AS $$
+declare s public.depenses_soumissions; v_id uuid; v_table text;
+begin
+  select * into s from public.depenses_soumissions where id = p_id for update;
+  if not found then raise exception 'Soumission introuvable'; end if;
+  -- Déjà décidée (validée/rejetée/à corriger) ou déjà comptabilisée : idempotent, aucune 2e écriture.
+  if s.statut <> 'soumise' or s.depense_id is not null then return s; end if;
+  if s.devis_id is not null then
+    insert into public.depenses_devis(devis_id, libelle, montant, categorie, date, personnel_id)
+      values (s.devis_id, s.libelle, s.montant, s.categorie, s.date, s.personnel_id)
+      returning id into v_id;
+    v_table := 'depenses_devis';
+  else
+    insert into public.depenses_globales(libelle, montant, categorie, date, personnel_id)
+      values (s.libelle, s.montant, s.categorie, s.date, s.personnel_id)
+      returning id into v_id;
+    v_table := 'depenses_globales';
+  end if;
+  update public.depenses_soumissions
+    set statut = 'validee', depense_table = v_table, depense_id = v_id,
+        decideur = p_decideur, decide_at = now(), updated_at = now()
+    where id = p_id
+    returning * into s;
+  return s;
+end $$;
+ALTER FUNCTION "public"."valider_depense_soumission"("uuid","text") OWNER TO "postgres";
+REVOKE ALL ON FUNCTION "public"."valider_depense_soumission"("uuid","text") FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION "public"."valider_depense_soumission"("uuid","text") TO "service_role";
+
 -- Bucket privé pour les justificatifs (lecture/écriture via service_role uniquement, côté API).
 INSERT INTO "storage"."buckets" ("id","name","public") VALUES ('justificatifs','justificatifs',false)
 ON CONFLICT ("id") DO NOTHING;

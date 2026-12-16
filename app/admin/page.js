@@ -5980,7 +5980,7 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite, vuesAutorise
       soumForm ? e("div", { style: { background: "#fafaf8", border: "2px solid #0a2e1a", borderRadius: "10px", padding: "18px", marginBottom: "20px" } },
         e("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "12px" } },
           e("div", null, e("label", { style: lblS }, "Catégorie de dépense"),
-            e("select", { value: soumForm.categorie_soumission, onChange: function(ev){ setF("categorie_soumission", ev.target.value) }, style: inpS }, CATEGORIES_SOUMISSION.map(function(c){ return e("option", { key: c.cle, value: c.cle }, c.label) }))),
+            e("select", { value: soumForm.categorie_soumission, onChange: function(ev){ var v = ev.target.value; var nat = { personnel: "prestataire", produits: "produits", intervention: "transport" }[v] || "autre"; setSoumForm(function(p){ return Object.assign({}, p, { categorie_soumission: v, categorie: nat }) }) }, style: inpS }, CATEGORIES_SOUMISSION.map(function(c){ return e("option", { key: c.cle, value: c.cle }, c.label) }))),
           e("div", null, e("label", { style: lblS }, "Nature (comptable)"),
             e("select", { value: soumForm.categorie, onChange: function(ev){ setF("categorie", ev.target.value) }, style: inpS }, DEP_CATS.map(function(c){ return e("option", { key: c.key, value: c.key }, c.label) })))
         ),

@@ -155,7 +155,10 @@ alter function public.peut_soumettre() owner to postgres;
 create table public.depenses_soumissions (
   id uuid primary key default gen_random_uuid(),
   statut text not null default 'brouillon' check (statut in ('brouillon','soumise','a_corriger','validee','rejetee')),
-  soumis_par text not null, montant integer default 0
+  soumis_par text not null, montant integer default 0,
+  categorie text default 'autre', libelle text, date date,
+  personnel_id uuid, devis_id uuid, depense_table text, depense_id uuid,
+  decideur text, decide_at timestamptz, updated_at timestamptz
 );
 alter table public.depenses_soumissions enable row level security;
 grant select, insert, update, delete on public.depenses_soumissions to authenticated, service_role;
@@ -180,3 +183,31 @@ insert into public.depenses_soumissions(statut,soumis_par,montant) values
   ('a_corriger','soum@x',3000),   -- renvoyée pour correction
   ('validee','soum@x',7000),      -- déjà validée (figée)
   ('soumise','autre@x',9000);     -- d'un AUTRE soumetteur
+
+-- Validation atomique (copie de la migration) + cas de test (lignes identifiables par montant).
+create or replace function public.valider_depense_soumission(p_id uuid, p_decideur text)
+  returns public.depenses_soumissions language plpgsql security definer set search_path to '' as $$
+declare s public.depenses_soumissions; v_id uuid; v_table text;
+begin
+  select * into s from public.depenses_soumissions where id = p_id for update;
+  if not found then raise exception 'introuvable'; end if;
+  if s.statut <> 'soumise' or s.depense_id is not null then return s; end if;
+  if s.devis_id is not null then
+    insert into public.depenses_devis(montant) values (s.montant) returning id into v_id; v_table := 'depenses_devis';
+  else
+    insert into public.depenses_globales(montant) values (s.montant) returning id into v_id; v_table := 'depenses_globales';
+  end if;
+  update public.depenses_soumissions set statut='validee', depense_table=v_table, depense_id=v_id,
+    decideur=p_decideur, decide_at=now(), updated_at=now() where id=p_id returning * into s;
+  return s;
+end $$;
+alter function public.valider_depense_soumission(uuid,text) owner to postgres;
+-- Trigger de test : fait échouer l'écriture comptable pour un montant sentinelle (66666),
+-- afin de vérifier le rollback (aucune validation si la comptabilisation échoue).
+create or replace function public._fail_compta() returns trigger language plpgsql as $$
+begin if new.montant = 66666 then raise exception 'ECHEC_COMPTA_TEST'; end if; return new; end $$;
+create trigger t_fail_compta before insert on public.depenses_globales for each row execute function public._fail_compta();
+-- lignes dédiées aux tests de la fonction (montants uniques)
+insert into public.depenses_soumissions(statut,soumis_par,montant,devis_id) values
+  ('soumise','fn@x',12345,null),   -- validation OK -> depenses_globales
+  ('soumise','fn@x',66666,null);   -- insertion comptable échoue -> rollback

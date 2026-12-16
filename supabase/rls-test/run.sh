@@ -80,7 +80,7 @@ assert "retrait read:clients => fabrice NE lit plus clients" 0 "$(rows fabrice@x
 
 echo "── Circuit de soumission des dépenses (workflow DG) ──"
 assert "soumetteur voit SES soumissions (3)"           3 "$(rows soum@x depenses_soumissions)"
-assert "admin voit toutes les soumissions (4)"         4 "$(rows admin@x depenses_soumissions)"
+assert "admin voit toutes les soumissions (6)"         6 "$(rows admin@x depenses_soumissions)"
 assert "commercial sans create:depenses NE peut PAS soumettre" DENIED "$(wr bare@x "insert into public.depenses_soumissions(statut,soumis_par,montant) values ('soumise','bare@x',100)")"
 assert "soumetteur crée SA soumission"                OK "$(wr soum@x "insert into public.depenses_soumissions(statut,soumis_par,montant) values ('soumise','soum@x',100)")"
 assert "soumetteur NE peut PAS soumettre au nom d'autrui" DENIED "$(wr soum@x "insert into public.depenses_soumissions(statut,soumis_par,montant) values ('soumise','autre@x',100)")"
@@ -91,6 +91,19 @@ assert "soumetteur NE modifie PAS une dépense validée"   0 "$(upd soum@x "upda
 assert "soumetteur NE supprime PAS (0 ligne)"            0 "$(upd soum@x "delete from public.depenses_soumissions where soumis_par='soum@x' and statut='a_corriger'")"
 assert "DG valide une dépense en attente"                1 "$(upd admin@x "update public.depenses_soumissions set statut='validee' where statut='soumise' and soumis_par='soum@x'")"
 assert "DG peut supprimer"                               1 "$(upd admin@x "delete from public.depenses_soumissions where soumis_par='autre@x'")"
+
+echo "── Validation atomique : une seule écriture, idempotence, rollback sur échec ──"
+ID_OK=$(psql "$DB" -tAXq -c "select id from public.depenses_soumissions where montant=12345")
+ID_FAIL=$(psql "$DB" -tAXq -c "select id from public.depenses_soumissions where montant=66666")
+psql "$DB" -q -c "select public.valider_depense_soumission('$ID_OK','admin@x')" >/dev/null 2>&1
+assert "validation => statut validee"                 validee "$(psql "$DB" -tAXq -c "select statut from public.depenses_soumissions where id='$ID_OK'")"
+assert "validation => 1 écriture comptable"                 1 "$(psql "$DB" -tAXq -c "select count(*) from public.depenses_globales where montant=12345")"
+assert "validation => depense_id renseigné"            t "$(psql "$DB" -tAXq -c "select (depense_id is not null) from public.depenses_soumissions where id='$ID_OK'")"
+psql "$DB" -q -c "select public.valider_depense_soumission('$ID_OK','admin@x')" >/dev/null 2>&1
+assert "2e appel (double-clic) => TOUJOURS 1 écriture"      1 "$(psql "$DB" -tAXq -c "select count(*) from public.depenses_globales where montant=12345")"
+psql "$DB" -q -c "select public.valider_depense_soumission('$ID_FAIL','admin@x')" >/dev/null 2>&1
+assert "échec comptable => soumission reste soumise"  soumise "$(psql "$DB" -tAXq -c "select statut from public.depenses_soumissions where id='$ID_FAIL'")"
+assert "échec comptable => AUCUNE écriture (rollback)"      0 "$(psql "$DB" -tAXq -c "select count(*) from public.depenses_globales where montant=66666")"
 
 echo "────────────────────────────"
 if [ "$FAILS" -eq 0 ]; then echo "RLS DIRECT TESTS: TOUS PASSÉS"; else echo "RLS DIRECT TESTS: $FAILS ÉCHEC(S)"; fi
