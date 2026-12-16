@@ -15,6 +15,7 @@ import { fusionnerTimeline, compterClientsRelancesDues, relanceDue, LABEL_TYPE, 
 import { calculerCentre, filtrerFenetre } from "@/lib/centre-actions.mjs"
 import { performanceCollective } from "@/lib/performance-commerciale.mjs"
 import { synthDepenses, isInvestissement } from "@/lib/depenses-affaire.mjs"
+import { coutsParTechnicien } from "@/lib/couts-techniciens.mjs"
 import { parseEtiquettes, mergeEtiquettes } from "@/lib/etiquettes.mjs"
 import { construireHistorique } from "@/lib/historique-client.mjs"
 import DocumentsClient from "./DocumentsClient"
@@ -4607,13 +4608,13 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite, vuesAutorise
     return 15000
   }
   function openDepModal(prefillDevisId) {
-    setDepForm({ editId: null, categorie: "autre", libelle: "", montant: "", date: new Date().toISOString().slice(0, 10), devisId: prefillDevisId || "" })
+    setDepForm({ editId: null, categorie: "autre", libelle: "", montant: "", date: new Date().toISOString().slice(0, 10), devisId: prefillDevisId || "", personnelId: "" })
     setDepErr("")
     setDepModal(true)
   }
   // Ouvre le modal en mode ÉDITION d'une dépense rattachée à une affaire.
   function openEditDep(item, devisId) {
-    setDepForm({ editId: item.id, categorie: item.categorie || "autre", libelle: item.libelle || "", montant: item.montant != null ? String(item.montant) : "", date: item.date || "", devisId: devisId || "" })
+    setDepForm({ editId: item.id, categorie: item.categorie || "autre", libelle: item.libelle || "", montant: item.montant != null ? String(item.montant) : "", date: item.date || "", devisId: devisId || "", personnelId: item.personnel_id || "" })
     setDepErr("")
     setDepModal(true)
   }
@@ -4629,11 +4630,12 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite, vuesAutorise
     try {
       var sess = await db.auth.getSession()
       var token = (sess.data.session && sess.data.session.access_token) || ""
+      var pid = depForm.personnelId || null
       var body = depForm.editId
-        ? { action: "edit_dep_client", id: depForm.editId, libelle: libelle, montant: montant, date: depForm.date || null, categorie: depForm.categorie || "autre" }
+        ? { action: "edit_dep_client", id: depForm.editId, libelle: libelle, montant: montant, date: depForm.date || null, categorie: depForm.categorie || "autre", personnel_id: pid }
         : depForm.devisId
-          ? { action: "add_dep_client", devisId: depForm.devisId, libelle: libelle, montant: montant, date: depForm.date || null, categorie: depForm.categorie || "autre" }
-          : { action: "add_depense", libelle: libelle, montant: montant, date: depForm.date || null, categorie: depForm.categorie || "autre" }
+          ? { action: "add_dep_client", devisId: depForm.devisId, libelle: libelle, montant: montant, date: depForm.date || null, categorie: depForm.categorie || "autre", personnel_id: pid }
+          : { action: "add_depense", libelle: libelle, montant: montant, date: depForm.date || null, categorie: depForm.categorie || "autre", personnel_id: pid }
       var res = await fetch("/api/crm-data", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token }, body: JSON.stringify(body) })
       var out = {}
       try { out = await res.json() } catch (e) {}
@@ -4989,6 +4991,13 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite, vuesAutorise
           e("label", { style: lblS }, "Libellé"),
           e("input", { type: "text", value: depForm.libelle, placeholder: "Ex: Carburant Cotonou, Perméthrine 5L…", onChange: function(ev) { var v = ev.target.value; setDepForm(function(p) { return Object.assign({}, p, { libelle: v }) }) }, style: inpS })
         ),
+        e("div", { style: { marginBottom: "12px" } },
+          e("label", { style: lblS }, "Technicien concerné (optionnel · imputation du coût par identifiant)"),
+          e("select", { value: depForm.personnelId || "", onChange: function(ev) { var v = ev.target.value; setDepForm(function(p) { return Object.assign({}, p, { personnelId: v }) }) }, style: Object.assign({}, inpS, { cursor: "pointer" }) },
+            e("option", { value: "" }, "· Aucun (charge non imputée) ·"),
+            personnelAdmin.map(function(m) { return e("option", { key: m.id, value: m.id }, m.nom + (m.poste ? " · " + m.poste : "")) })
+          )
+        ),
         e("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "20px" } },
           e("div", null,
             e("label", { style: lblS }, "Montant (FCFA)"),
@@ -5263,6 +5272,35 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite, vuesAutorise
           )
         )
       ),
+      (function() {
+        // Coûts imputés par technicien (identifiant personnel_id). Vue Finances =
+        // déjà réservée admin/lecture (habilitation finances) : aucune fuite vers un
+        // commercial. Agrégation PURE (lib/couts-techniciens), aucune règle de calcul
+        // modifiée. Source : dépenses d'affaire + dépenses générales portant un technicien.
+        var allDepDevis = (finData.clients || []).reduce(function(a, c) { return a.concat(c.depensesItems || []) }, [])
+        var ct = coutsParTechnicien(personnelAdmin, allDepDevis, depGlob)
+        return e("div", null,
+          e("div", { style: secS }, "Coûts par technicien"),
+          e("div", { style: { overflowX: "auto", background: "#fff", border: "1px solid #e8e6e0", borderRadius: "10px", marginBottom: "24px" } },
+            ct.length === 0
+              ? e("div", { style: { padding: "16px", color: "#888", fontSize: "12px" } }, "Aucune charge imputée à un technicien. Renseigne « Technicien concerné » à la saisie d'une dépense (prime terrain, déplacement…) pour suivre les coûts par technicien.")
+              : e("table", { style: { width: "100%", borderCollapse: "collapse" } },
+                  e("thead", null, e("tr", null, ["Technicien", "Fonction", "Lignes", "Charges", "Investissements"].map(function(hh, i) { return e("th", { key: i, style: thS }, hh) }))),
+                  e("tbody", null,
+                    ct.map(function(t) {
+                      return e("tr", { key: t.id },
+                        e("td", { style: Object.assign({}, tdS, { fontWeight: "600" }) }, t.nom),
+                        e("td", { style: Object.assign({}, tdS, { color: "#777" }) }, t.poste || "—"),
+                        e("td", { style: tdS }, String(t.nb)),
+                        e("td", { style: Object.assign({}, tdS, { color: "#E24B4A", fontWeight: "500" }) }, finFmt(t.charges) + " FCFA"),
+                        e("td", { style: Object.assign({}, tdS, { color: "#185FA5" }) }, t.investissements ? finFmt(t.investissements) + " FCFA" : "·")
+                      )
+                    })
+                  )
+                )
+          )
+        )
+      })(),
       e("div", { style: secS }, "Vue d'ensemble"),
       e("div", { style: { background: "#fff", border: "1px solid #e8e6e0", borderRadius: "10px", padding: "18px", marginBottom: "24px" } },
         barsData.map(function(b) {

@@ -184,6 +184,7 @@ export async function GET(req) {
     depItemsByDevis[d.devis_id].push({
       id: d.id, libelle: d.libelle, montant: d.montant || 0,
       categorie: d.categorie || "autre",
+      personnel_id: d.personnel_id || null,
       date: d.date || (d.created_at ? d.created_at.split("T")[0] : ""),
     })
   }
@@ -675,10 +676,10 @@ export async function POST(req) {
   }
 
   if (action === "add_depense") {
-    const { libelle, montant, date, categorie } = body
-    const { data: dep, error } = await supabase.from("depenses_globales").insert({ libelle, montant, date: date || null, categorie: categorie || "autre" }).select().single()
+    const { libelle, montant, date, categorie, personnel_id } = body
+    const { data: dep, error } = await supabase.from("depenses_globales").insert({ libelle, montant, date: date || null, categorie: categorie || "autre", personnel_id: personnel_id || null }).select().single()
     if (error || !dep) return fail(error)
-    return Response.json({ ok: true, dep: { id: dep.id, libelle: dep.libelle, montant: dep.montant, categorie: dep.categorie || "autre", date: dep.date || dep.created_at?.split("T")[0] || "" } })
+    return Response.json({ ok: true, dep: { id: dep.id, libelle: dep.libelle, montant: dep.montant, categorie: dep.categorie || "autre", personnel_id: dep.personnel_id || null, date: dep.date || dep.created_at?.split("T")[0] || "" } })
   }
 
   if (action === "del_depense") {
@@ -708,16 +709,16 @@ export async function POST(req) {
   }
 
   if (action === "add_dep_client") {
-    const { devisId, libelle, montant, categorie, date } = body
+    const { devisId, libelle, montant, categorie, date, personnel_id } = body
     const { data: dep, error } = await supabase.from("depenses_devis").insert({
-      devis_id: devisId, libelle, montant: montant || 0, categorie: categorie || "autre", date: date || null,
+      devis_id: devisId, libelle, montant: montant || 0, categorie: categorie || "autre", date: date || null, personnel_id: personnel_id || null,
     }).select().single()
     if (error) {
       // 23505 = violation de l'index unique depenses_devis_uniq (dépense déjà saisie sur l'affaire)
       if (error.code === "23505") return Response.json({ error: "Cette dépense est déjà saisie sur cette affaire." }, { status: 409 })
       return Response.json({ error: error.message }, { status: 400 })
     }
-    return Response.json({ ok: true, dep: { id: dep.id, libelle: dep.libelle, montant: dep.montant, categorie: dep.categorie || "autre", date: dep.date || dep.created_at?.split("T")[0] || "" } })
+    return Response.json({ ok: true, dep: { id: dep.id, libelle: dep.libelle, montant: dep.montant, categorie: dep.categorie || "autre", personnel_id: dep.personnel_id || null, date: dep.date || dep.created_at?.split("T")[0] || "" } })
   }
 
   if (action === "del_dep_client") {
@@ -727,18 +728,18 @@ export async function POST(req) {
   }
 
   if (action === "edit_dep_client") {
-    const { id, libelle, montant, categorie, date } = body
+    const { id, libelle, montant, categorie, date, personnel_id } = body
     if (!id) return Response.json({ error: "id manquant" }, { status: 400 })
     // Modifie la ligne existante (pas de nouvelle ligne). Même garde-fou doublon que
     // l'ajout : l'index unique depenses_devis_uniq (devis_id, libelle, montant, categorie).
     const { data: dep, error } = await supabase.from("depenses_devis")
-      .update({ libelle, montant: montant || 0, categorie: categorie || "autre", date: date || null })
+      .update({ libelle, montant: montant || 0, categorie: categorie || "autre", date: date || null, personnel_id: personnel_id || null })
       .eq("id", id).select().single()
     if (error) {
       if (error.code === "23505") return Response.json({ error: "Une dépense identique existe déjà sur cette affaire." }, { status: 409 })
       return fail(error)
     }
-    return Response.json({ ok: true, dep: { id: dep.id, libelle: dep.libelle, montant: dep.montant, categorie: dep.categorie || "autre", date: dep.date || dep.created_at?.split("T")[0] || "" } })
+    return Response.json({ ok: true, dep: { id: dep.id, libelle: dep.libelle, montant: dep.montant, categorie: dep.categorie || "autre", personnel_id: dep.personnel_id || null, date: dep.date || dep.created_at?.split("T")[0] || "" } })
   }
 
   if (action === "generate_planning") {
