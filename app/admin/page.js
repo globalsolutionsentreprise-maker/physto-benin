@@ -6,7 +6,7 @@ import QRCode from "qrcode"
 import { appendEnglishPage, DEVIS_EN, RAPPORT_INTERV_EN, CERT_EN } from "@/lib/doc-bilingue"
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts"
 import { resumeContrat, dateFinContrat, paiementsParPassages } from "@/lib/contrat-analyse.mjs"
-import { MODULES as PERM_MODULES, CAPABILITES as PERM_CAPS, capacitesJusquau as permNiveau } from "@/lib/permissions.mjs"
+import { MODULES as PERM_MODULES, CAPABILITES as PERM_CAPS, capacitesJusquau as permNiveau, aDroitConsultation, ongletsAutorises, vuesCrmAutorisees } from "@/lib/permissions.mjs"
 import { clientMatchesQuery } from "@/lib/client-search.mjs"
 import { clientMatchStatut } from "@/lib/filtre-statut.mjs"
 import { filtrerClients, repartitionStatuts, bornesPeriode, compterNouveauxClients, entreesSortiesActif, compterConversions, tauxConversion, indexDevisParId, DEBUT_SUIVI } from "@/lib/pilotage-cycle-vie.mjs"
@@ -118,12 +118,15 @@ export default function Admin() {
     supabase.auth.getSession().then(async function({ data: { session } }) {
       if (session?.user) {
         try {
-          const { data: acces } = await supabase.from("admin_acces").select("nom, role, actif").eq("email", session.user.email).maybeSingle()
+          const { data: acces } = await supabase.from("admin_acces").select("nom, role, actif, permissions").eq("email", session.user.email).maybeSingle()
           if (acces?.actif) {
-            // Rôle "commercial" : périmètre limité à la prospection. On ne charge
-            // jamais le back-office (CRM/finances/RH…) ; redirection immédiate.
-            if (acces.role === "commercial") { window.location.href = "/admin/prospection"; return }
-            setCurrentUser({ email: session.user.email, nom: acces.nom, role: acces.role })
+            const u = { email: session.user.email, nom: acces.nom, role: acces.role, acces_role: acces.role, acces_permissions: acces.permissions || {} }
+            // Rôle "commercial" : sans habilitation de consultation back-office, périmètre
+            // limité à la prospection (redirection, comportement historique). Avec des
+            // capacités de lecture accordées (ex. Fabrice), on l'admet en consultation.
+            if (acces.role === "commercial" && !aDroitConsultation(u)) { window.location.href = "/admin/prospection"; return }
+            if (acces.role === "commercial") setOnglet("crm")
+            setCurrentUser(u)
             setConnecte(true)
             chargerTout()
             return
@@ -221,11 +224,14 @@ export default function Admin() {
     if (emailLogin) {
       const { data, error } = await supabase.auth.signInWithPassword({ email: emailLogin, password: mdp })
       if (!error && data?.user) {
-        const { data: acces } = await supabase.from("admin_acces").select("nom, role, actif").eq("email", data.user.email).maybeSingle()
+        const { data: acces } = await supabase.from("admin_acces").select("nom, role, actif, permissions").eq("email", data.user.email).maybeSingle()
         if (acces?.actif) {
-          // Rôle "commercial" : redirigé vers son seul périmètre, la prospection.
-          if (acces.role === "commercial") { window.location.href = "/admin/prospection"; return }
-          setCurrentUser({ email: data.user.email, nom: acces.nom, role: acces.role })
+          const u = { email: data.user.email, nom: acces.nom, role: acces.role, acces_role: acces.role, acces_permissions: acces.permissions || {} }
+          // Commercial sans habilitation de consultation : redirigé vers la prospection
+          // (comportement historique). Avec capacités de lecture : admis en consultation.
+          if (acces.role === "commercial" && !aDroitConsultation(u)) { window.location.href = "/admin/prospection"; return }
+          if (acces.role === "commercial") setOnglet("crm")
+          setCurrentUser(u)
           setConnecte(true)
           chargerTout()
           return
@@ -622,6 +628,16 @@ export default function Admin() {
     ] : []),
   ]
 
+  // Habilitations : un rôle restreint (commercial habilité) ne voit que les onglets
+  // couverts par ses capacités de lecture. Admin/lecture : menu complet (null = pas
+  // de filtre). La sécurité réelle reste côté serveur + RLS ; ceci est la navigation.
+  const _ongAutorises = ongletsAutorises(currentUser)
+  const menuGroupesVisible = _ongAutorises == null
+    ? menuGroupes
+    : menuGroupes
+        .map(function(g) { return Object.assign({}, g, { items: g.items.filter(function(it) { return _ongAutorises.indexOf(it.id) !== -1 }) }) })
+        .filter(function(g) { return g.items.length })
+
   // ── STOCK (Admin scope) ───────────────────────────────────────────────────
   async function rechargerStock() {
     const [stRes, mvRes, clRes] = await Promise.all([
@@ -851,7 +867,7 @@ export default function Admin() {
       <div style={{ display: "grid", gridTemplateColumns: "220px 1fr", minHeight: "calc(100vh - 64px)" }}>
 
         <div style={{ backgroundColor: "#fff", borderRight: "1px solid #f0f0f0", padding: "20px 0" }}>
-          {menuGroupes.map(function(groupe) {
+          {menuGroupesVisible.map(function(groupe) {
             var actifDansGroupe = groupe.items.some(function(i) { return i.id === onglet })
             // Rubrique pliable : ouverte si l'utilisateur l'a dépliée OU si l'onglet
             // actif en fait partie (on ne la referme pas sous les pieds de l'utilisateur).
@@ -1256,7 +1272,7 @@ export default function Admin() {
             <div>
               <h2 style={{ fontSize: "20px", fontWeight: "700", color: "#111", marginBottom: "8px" }}>CRM · Clients & Devis</h2>
               <p style={{ fontSize: "13px", color: "#888", marginBottom: "28px" }}>Pipeline commercial, devis, clients et finances.</p>
-              <SectionClientsDevis db={supabase} agrement={parametres.agrement || ""} vueInitiale="prospection" canWrite={currentUser?.role === "admin"} />
+              <SectionClientsDevis db={supabase} agrement={parametres.agrement || ""} vueInitiale="prospection" canWrite={currentUser?.role === "admin"} vuesAutorisees={vuesCrmAutorisees(currentUser)} />
             </div>
           )}
 
@@ -1332,6 +1348,32 @@ export default function Admin() {
                   </div>
                 )}
               </div>
+
+              {/* Responsable commercial par défaut : affecte les nouveaux leads du
+                  site et les nouveaux prospects du CRM. Modifiable sans intervention
+                  technique. Aucun effet rétroactif sur les affectations existantes. */}
+              {(function() {
+                var commerciauxActifs = adminUsers.filter(function(u) { return u.role === "commercial" && u.actif })
+                var valeur = parametres["commercial_par_defaut"] || ""
+                return React.createElement("div", { style: { backgroundColor: "#fff", border: "1px solid #e8e6e0", borderRadius: "12px", padding: "20px 22px", marginBottom: "32px" } },
+                  React.createElement("div", { style: { fontSize: "15px", fontWeight: "700", color: "#111", marginBottom: "4px" } }, "🎯 Responsable commercial par défaut"),
+                  React.createElement("p", { style: { fontSize: "12px", color: "#888", margin: "0 0 14px", maxWidth: "640px", lineHeight: "1.5" } },
+                    "Reçoit les nouveaux leads du site et se voit affecter les nouveaux prospects créés dans le CRM. Le changement ne s'applique qu'aux entrées futures (aucune réaffectation rétroactive). La notification part sur le lead (un seul e-mail, pas de doublon)."),
+                  commerciauxActifs.length === 0
+                    ? React.createElement("div", { style: { fontSize: "12px", color: "#8a6d3b", background: "#fcf8ee", border: "1px solid #f0e3c0", borderRadius: "8px", padding: "10px 12px" } }, "Aucun compte commercial actif pour l'instant. Créez-en un ci-dessus pour pouvoir le désigner.")
+                    : React.createElement("div", { style: { display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" } },
+                        React.createElement("select", {
+                          value: valeur,
+                          onChange: function(e) { modifierParametre("commercial_par_defaut", e.target.value) },
+                          style: { padding: "9px 12px", borderRadius: "6px", border: "1px solid #e0ddd6", fontSize: "13px", fontFamily: "inherit", minWidth: "280px", backgroundColor: "#fff" }
+                        },
+                          React.createElement("option", { value: "" }, "— Aucun (adresse historique) —"),
+                          commerciauxActifs.map(function(u) { return React.createElement("option", { key: u.email, value: u.email }, u.nom + " (" + u.email + ")") })
+                        ),
+                        React.createElement("button", { onClick: function() { sauvegarderParametre("commercial_par_defaut") }, style: { backgroundColor: "#0a2e1a", color: "#d4a920", fontWeight: "700", fontSize: "12px", padding: "9px 18px", borderRadius: "6px", border: "none", cursor: "pointer", fontFamily: "inherit" } }, "Enregistrer")
+                      )
+                )
+              })()}
 
               {permPanel && (function() {
                 var cible = adminUsers.find(function(x) { return x.email === permPanel }) || {}
@@ -1690,7 +1732,14 @@ export default function Admin() {
 // ══════════════════════════════════════════════════
 // COMPOSANT SECTION CLIENTS & DEVIS · VERSION COMPLÈTE
 // ══════════════════════════════════════════════════
-function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
+function SectionClientsDevis({ db, agrement, vueInitiale, canWrite, vuesAutorisees }) {
+  // Habilitations : vuesAutorisees == null => accès complet (admin/lecture) ;
+  // sinon liste blanche des sous-vues consultables (commercial habilité).
+  const vueAutorisee = function(v) { return vuesAutorisees == null || vuesAutorisees.indexOf(v) !== -1 }
+  // Vue initiale sûre : la demandée si permise, sinon la 1re autorisée.
+  const _vueDepart = (vuesAutorisees == null || vuesAutorisees.indexOf(vueInitiale) !== -1)
+    ? (vueInitiale || "devis")
+    : (vuesAutorisees[0] || "clients")
   // P2 : masque les actions d'ÉCRITURE pour le rôle "lecture" (défense en profondeur ;
   // le serveur refuse déjà toute écriture en 403). canWrite indéfini => affiché (admin).
   const roHide = canWrite === false ? { display: "none" } : null
@@ -1700,7 +1749,7 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
     const { data: { session } } = await db.auth.getSession()
     return { "Content-Type": "application/json", "Authorization": "Bearer " + (session?.access_token || "") }
   }
-  const [vue, setVue] = React.useState(vueInitiale || "devis")
+  const [vue, setVue] = React.useState(_vueDepart)
   // Segment actif du CRM : « tous » (défaut, vue globale), « particulier » ou
   // « entreprise ». Filtre toutes les vues (clients, finances, analyse, pipeline…).
   const [segmentCRM, setSegmentCRM] = React.useState("tous")
@@ -5805,7 +5854,7 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
   function renderOnglets() {
     var docsEnAttente = certsList.filter(function(c) { return !c.envoye }).length + fichesList.filter(function(f) { return !f.envoye }).length
     return React.createElement("div", { style: { display: "flex", gap: "4px", marginBottom: "24px", borderBottom: "2px solid #e8e6e0", paddingBottom: "0" } },
-      [["centre", "✅ À faire"], ["prospection", "🎯 Prospection"], ["execution", "🔧 Exécution"], ["clients", "Clients"], ["portefeuille", "📈 Portefeuille"], ["contrats", "Contrats"], ["devis", "Devis"], ["analyse", "Analyse"], ["documents", "Documents"], ["finances", "Finances"]].map(function(t) {
+      [["centre", "✅ À faire"], ["prospection", "🎯 Prospection"], ["execution", "🔧 Exécution"], ["clients", "Clients"], ["portefeuille", "📈 Portefeuille"], ["contrats", "Contrats"], ["devis", "Devis"], ["analyse", "Analyse"], ["documents", "Documents"], ["finances", "Finances"]].filter(function(t) { return vueAutorisee(t[0]) }).map(function(t) {
         var active = vue === t[0] || (vue === "devis-client" && t[0] === "clients")
         var badge = t[0] === "documents" && docsEnAttente > 0
           ? React.createElement("span", { style: { marginLeft: "6px", background: "#e65c00", color: "#fff", borderRadius: "10px", padding: "1px 6px", fontSize: "10px", fontWeight: "700" } }, docsEnAttente)

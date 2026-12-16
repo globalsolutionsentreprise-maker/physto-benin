@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js"
 import { verifyAdmin } from "@/lib/verify-admin"
+import { autoriseEcritureProspection } from "@/lib/permissions.mjs"
 import { trouverClientExistant } from "@/lib/prospect-conversion.mjs"
 import { compterSansActivite, agregerOpportunites, seuilInactif, prospectSansActivite } from "@/lib/pilotage-prospects.mjs"
 
@@ -72,10 +73,11 @@ export async function POST(req) {
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
   const adminUser = await verifyAdmin(req, { allowRoles: ["commercial"] })
   if (!adminUser) return Response.json({ error: "Non autorisé" }, { status: 401 })
-  // Écritures prospection autorisées à "admin" ET "commercial".
-  // "lecture" consulte via GET uniquement.
-  if (!["admin", "commercial"].includes(adminUser.acces_role)) {
-    return Response.json({ error: "Droits insuffisants : compte en lecture seule." }, { status: 403 })
+  // Écritures prospection : admin + commercial habilité (ou prospecteur historique).
+  // "lecture" consulte via GET uniquement. Un commercial en lecture seule (capacités
+  // configurées sans create/update:prospection, ex. Fabrice) est refusé ici.
+  if (!autoriseEcritureProspection(adminUser)) {
+    return Response.json({ error: "Droits insuffisants : consultation seule sur la prospection." }, { status: 403 })
   }
   const body = await req.json()
   const { action } = body

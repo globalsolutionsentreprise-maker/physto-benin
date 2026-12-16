@@ -53,7 +53,13 @@ function term(b, table) {
 
 // --- @/lib/verify-admin ---
 export async function verifyAdminWrite(_req) { return sc.isAdmin ? { id: "a", email: "a@x", acces_role: "admin" } : null; }
-export async function verifyAdmin(_req) { return sc.isActiveAdmin || sc.isAdmin ? { id: "a", email: "a@x", acces_role: sc.isAdmin ? "admin" : "lecture" } : null; }
+export async function verifyAdmin(_req) {
+  if (sc.isAdmin) return { id: "a", email: "a@x", acces_role: "admin" };
+  // Commercial habilité : rôle "commercial" + capacités fines (acces_permissions).
+  if (sc.role === "commercial") return { id: "c", email: "c@x", acces_role: "commercial", acces_permissions: sc.permissions || {} };
+  if (sc.isActiveAdmin) return { id: "a", email: "a@x", acces_role: "lecture" };
+  return null;
+}
 
 // --- next/server ---
 export const NextResponse = {

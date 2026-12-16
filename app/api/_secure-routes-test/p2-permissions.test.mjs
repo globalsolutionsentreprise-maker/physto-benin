@@ -103,3 +103,33 @@ test("prospection : admin + POST -> PAS 401/403 (garde franchie)", async () => {
   assert.notEqual(r.status, 401);
   assert.notEqual(r.status, 403);
 });
+
+// ---------- COMMERCIAL habilité (lecture fine par module) ----------
+const COMMERCIAL_CLIENTS = { role: "commercial", permissions: { "read:clients": true }, db: {} };
+
+test("crm-data : commercial read:clients + lecture de son module -> PAS 403 (garde franchie)", async () => {
+  __config(COMMERCIAL_CLIENTS); __reset();
+  const r = await CRM(req({ action: "get_client_interactions" }));
+  assert.notEqual(r.status, 401);
+  assert.notEqual(r.status, 403);
+});
+test("crm-data : commercial read:clients + lecture d'un AUTRE module (pilotage) -> 403 (granularité)", async () => {
+  __config(COMMERCIAL_CLIENTS); __reset();
+  const r = await CRM(req({ action: "get_performance_commerciale" }));
+  assert.equal(r.status, 403);
+});
+test("crm-data : commercial read:clients + ÉCRITURE -> 403 (lecture seule)", async () => {
+  __config(COMMERCIAL_CLIENTS); __reset();
+  const r = await CRM(req({ action: "set_client_statut", client_id: "c1", statut: "actif" }));
+  assert.equal(r.status, 403);
+});
+test("crm-data : commercial SANS grant + lecture -> 403 (déni par défaut)", async () => {
+  __config({ role: "commercial", permissions: {}, db: {} }); __reset();
+  const r = await CRM(req({ action: "get_client_interactions" }));
+  assert.equal(r.status, 403);
+});
+test("prospection : commercial habilité + ÉCRITURE -> 403 (aucune capacité write)", async () => {
+  __config(COMMERCIAL_CLIENTS); __reset();
+  const r = await PROSPECT(req({ action: "importer", lignes: [] }));
+  assert.equal(r.status, 403);
+});
