@@ -107,6 +107,17 @@ assert "échec comptable => AUCUNE écriture (rollback)"      0 "$(psql "$DB" -t
 assert "valider : EXECUTE refusé à authenticated (anti auto-validation)" f "$(psql "$DB" -tAXq -c "select has_function_privilege('authenticated','public.valider_depense_soumission(uuid,text)','EXECUTE')")"
 assert "valider : EXECUTE accordé à service_role"           t "$(psql "$DB" -tAXq -c "select has_function_privilege('service_role','public.valider_depense_soumission(uuid,text)','EXECUTE')")"
 
+echo "── Suivi boîtes d'appâtage (RLS par capacité) ──"
+assert "tech appatage lit les suivis (read:appatage)"       2 "$(rows appat@x appatage_suivis)"
+assert "commercial nu NE lit PAS les suivis"                0 "$(rows bare@x appatage_suivis)"
+assert "admin lit les suivis"                               2 "$(rows admin@x appatage_suivis)"
+assert "tech appatage crée un suivi (create:appatage)"     OK "$(wr appat@x "insert into public.appatage_suivis(statut,nb_boites) values ('en_cours',4)")"
+assert "commercial nu NE peut PAS créer un suivi"      DENIED "$(wr bare@x "insert into public.appatage_suivis(statut,nb_boites) values ('en_cours',4)")"
+assert "tech appatage modifie un suivi"                     2 "$(upd appat@x "update public.appatage_suivis set nb_boites=9")"
+assert "commercial nu NE modifie PAS (0 ligne)"             0 "$(upd bare@x "update public.appatage_suivis set nb_boites=9")"
+assert "tech appatage NE supprime PAS (0 ligne)"            0 "$(upd appat@x "delete from public.appatage_suivis")"
+assert "DG peut supprimer un suivi"                         2 "$(upd admin@x "delete from public.appatage_suivis")"
+
 echo "────────────────────────────"
 if [ "$FAILS" -eq 0 ]; then echo "RLS DIRECT TESTS: TOUS PASSÉS"; else echo "RLS DIRECT TESTS: $FAILS ÉCHEC(S)"; fi
 exit $FAILS

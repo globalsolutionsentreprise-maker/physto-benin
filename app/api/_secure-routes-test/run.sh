@@ -24,6 +24,7 @@ esb ../weekly-prospects/route.js       weekly.mjs
 esb ../admin-documents/route.js        admin-documents.mjs
 esb ../client-documents/route.js       client-documents.mjs
 esb ../depenses/route.js               depenses.mjs
+esb ../appatage/route.js               appatage.mjs
 
 node --import tsx --test \
   routes.test.mjs \
@@ -34,4 +35,5 @@ node --import tsx --test \
   crm-rpc.test.mjs \
   documents.test.mjs \
   client-documents.test.mjs \
-  depenses.test.mjs
+  depenses.test.mjs \
+  appatage.test.mjs

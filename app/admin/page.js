@@ -17,6 +17,7 @@ import { performanceCollective } from "@/lib/performance-commerciale.mjs"
 import { synthDepenses, isInvestissement } from "@/lib/depenses-affaire.mjs"
 import { coutsParTechnicien } from "@/lib/couts-techniciens.mjs"
 import { CATEGORIES_SOUMISSION, LABELS_STATUT, editableParSoumetteur } from "@/lib/workflow-depenses.mjs"
+import { compteurs as appatageCompteurs, alertes as appatageAlertes, echeances as appatageEcheances, STATUTS as APPATAGE_STATUTS } from "@/lib/appatage.mjs"
 import { parseEtiquettes, mergeEtiquettes } from "@/lib/etiquettes.mjs"
 import { construireHistorique } from "@/lib/historique-client.mjs"
 import DocumentsClient from "./DocumentsClient"
@@ -1800,6 +1801,34 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite, vuesAutorise
       await chargerAValider(); await chargerCountAValider()
       setMsg(decision === "valider" ? "Dépense validée et comptabilisée." : decision === "rejeter" ? "Dépense rejetée." : "Correction demandée.")
     } catch (e) { setMsg("Erreur réseau.") }
+  }
+  // ── Suivi des boîtes d'appâtage ──
+  const [appatageList, setAppatageList] = React.useState(null)
+  const [appatageFiltre, setAppatageFiltre] = React.useState({ statut: "ouverts", echeance: "tous" })
+  const [appatageDetail, setAppatageDetail] = React.useState(null)   // { suivi, evenements }
+  const [appatageForm, setAppatageForm] = React.useState(null)       // { mode, ... }
+  const [appatageBusy, setAppatageBusy] = React.useState(false)
+  const APP_STATUT_LBL = { en_cours: "En cours", recuperation_partielle: "Récup. partielle", cloture: "Clôturé", conserve_client: "Conservé client", prolonge: "Prolongé" }
+  const APP_ALERTE_LBL = { retard: "En retard", aujourdhui: "Aujourd'hui", proche: "Imminent", a_venir: "À venir", effectuee: "Fait", sans_date: "—" }
+  const APP_ALERTE_COL = { retard: ["#fbeaf0", "#991b1b"], aujourdhui: ["#fff0c4", "#8a6d1b"], proche: ["#fde9d6", "#9a4a06"], a_venir: ["#eef2f6", "#555"], effectuee: ["#e1f5ee", "#04342c"], sans_date: ["#eee", "#777"] }
+  async function chargerAppatage() {
+    try { var r = await fetch("/api/appatage?action=get_appatage_list", { headers: await authHeaders() }); var d = await r.json(); if (r.ok) setAppatageList(d.suivis || []) } catch (e) {}
+  }
+  async function ouvrirDetailAppatage(id) {
+    try { var r = await fetch("/api/appatage?action=get_appatage_detail&id=" + encodeURIComponent(id), { headers: await authHeaders() }); var d = await r.json(); if (r.ok) setAppatageDetail({ suivi: d.suivi, evenements: d.evenements || [] }) } catch (e) {}
+  }
+  React.useEffect(function() { if (vue === "appatage" && appatageList == null) chargerAppatage() }, [vue])
+  async function actionAppatage(payload, okMsg) {
+    setAppatageBusy(true)
+    try {
+      var r = await fetch("/api/appatage", { method: "POST", headers: await authHeaders(), body: JSON.stringify(payload) })
+      var d = await r.json()
+      if (!r.ok) { setMsg(d.error || "Erreur."); setAppatageBusy(false); return false }
+      await chargerAppatage()
+      if (appatageDetail && payload.id) await ouvrirDetailAppatage(payload.id)
+      setAppatageForm(null); setMsg(okMsg || "Enregistré.")
+      setAppatageBusy(false); return true
+    } catch (e) { setMsg("Erreur réseau."); setAppatageBusy(false); return false }
   }
   async function voirJustificatif(id) {
     try { var r = await fetch("/api/depenses", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: "justificatif_url", id: id }) }); var d = await r.json(); if (r.ok && d.url) window.open(d.url, "_blank"); else setMsg(d.error || "Aucun justificatif.") } catch (e) {}
@@ -6064,10 +6093,179 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite, vuesAutorise
         )
     )
   }
+  function appBadge(etat) { var c = APP_ALERTE_COL[etat] || ["#eee", "#777"]; return React.createElement("span", { style: { fontSize: "10px", fontWeight: "700", background: c[0], color: c[1], borderRadius: "20px", padding: "2px 8px" } }, APP_ALERTE_LBL[etat] || etat) }
+  function renderAppatage() {
+    var e = React.createElement
+    var now = new Date().toISOString()
+    var list = appatageList || []
+    var c = appatageCompteurs(list, now)
+    var kpi = function(titre, o, col) {
+      return e("div", { style: { flex: "1", minWidth: "150px", background: "#fff", border: "1px solid #e8e6e0", borderRadius: "10px", padding: "12px 14px" } },
+        e("div", { style: { fontSize: "11px", fontWeight: "700", color: "#888", textTransform: "uppercase", marginBottom: "8px" } }, titre),
+        e("div", { style: { display: "flex", gap: "10px", flexWrap: "wrap", fontSize: "12px" } },
+          e("span", { style: { color: "#991b1b", fontWeight: "700" } }, "⚠ " + o.retard + " retard"),
+          e("span", { style: { color: "#8a6d1b", fontWeight: "700" } }, "● " + o.aujourdhui + " auj."),
+          e("span", { style: { color: "#555" } }, o.a_venir + " à venir"),
+          e("span", { style: { color: "#04342c" } }, o.effectuees + " faites")
+        ))
+    }
+    var f = appatageFiltre
+    var visibles = list.filter(function(s) {
+      if (f.statut === "ouverts" && !["en_cours", "recuperation_partielle", "prolonge"].includes(s.statut)) return false
+      if (f.statut !== "ouverts" && f.statut !== "tous" && s.statut !== f.statut) return false
+      if (f.echeance !== "tous") {
+        var a = appatageAlertes(s, now)
+        if (f.echeance === "retard" && a.inspection !== "retard" && a.recuperation !== "retard") return false
+        if (f.echeance === "inspection" && !["retard", "aujourdhui", "proche"].includes(a.inspection)) return false
+        if (f.echeance === "recuperation" && !["retard", "aujourdhui", "proche"].includes(a.recuperation)) return false
+      }
+      return true
+    })
+    var selStyle = { padding: "7px 10px", borderRadius: "6px", border: "1px solid #e0ddd6", fontSize: "12px", fontFamily: "inherit" }
+    return e("div", null,
+      e("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px", flexWrap: "wrap", gap: "8px" } },
+        e("h3", { style: { margin: 0, fontSize: "18px", fontWeight: "700", color: "#111" } }, "📦 Suivi des boîtes d'appâtage"),
+        e("button", { onClick: function() { setAppatageForm({ mode: "new", date_mise_dispo: new Date().toISOString().slice(0, 10), nb_boites: 1, client_nom: "", telephone: "", adresse: "", numeros_boites: "", technicien_id: "", observations_initiales: "" }) }, style: { background: "#0a2e1a", color: "#d4a920", border: "none", borderRadius: "6px", padding: "9px 16px", fontSize: "13px", fontWeight: "700", cursor: "pointer", fontFamily: "inherit" } }, "+ Nouvelle installation")
+      ),
+      e("p", { style: { fontSize: "12px", color: "#888", margin: "0 0 14px" } }, "Particuliers sans contrat. Inspection à J+15, récupération à J+30 (calculées automatiquement, modifiables)."),
+      e("div", { style: { display: "flex", gap: "12px", flexWrap: "wrap", marginBottom: "16px" } }, kpi("Inspections", c.inspection), kpi("Récupérations", c.recuperation)),
+      e("div", { style: { display: "flex", gap: "10px", marginBottom: "14px", flexWrap: "wrap" } },
+        e("select", { value: f.statut, onChange: function(ev) { var v = ev.target.value; setAppatageFiltre(function(p) { return Object.assign({}, p, { statut: v }) }) }, style: selStyle },
+          e("option", { value: "ouverts" }, "En cours (ouverts)"), e("option", { value: "tous" }, "Tous statuts"),
+          APPATAGE_STATUTS.map(function(s) { return e("option", { key: s, value: s }, APP_STATUT_LBL[s] || s) })),
+        e("select", { value: f.echeance, onChange: function(ev) { var v = ev.target.value; setAppatageFiltre(function(p) { return Object.assign({}, p, { echeance: v }) }) }, style: selStyle },
+          e("option", { value: "tous" }, "Toutes échéances"), e("option", { value: "retard" }, "En retard"),
+          e("option", { value: "inspection" }, "Inspection due"), e("option", { value: "recuperation" }, "Récupération due"))
+      ),
+      appatageList == null ? e("div", { style: { color: "#888", fontSize: "13px", padding: "16px" } }, "Chargement…")
+      : visibles.length === 0 ? e("div", { style: { color: "#888", fontSize: "13px", padding: "16px", background: "#fff", borderRadius: "10px", border: "1px solid #e8e6e0" } }, "Aucune installation pour ce filtre.")
+      : e("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "12px" } },
+          visibles.map(function(s) {
+            var a = appatageAlertes(s, now)
+            return e("div", { key: s.id, onClick: function() { ouvrirDetailAppatage(s.id) }, style: { background: "#fff", border: "1px solid #e8e6e0", borderRadius: "10px", padding: "14px", cursor: "pointer" } },
+              e("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px" } },
+                e("div", { style: { fontSize: "14px", fontWeight: "700", color: "#111" } }, s.client_nom || "Particulier"),
+                e("span", { style: { fontSize: "10px", fontWeight: "700", background: "#f0ede6", color: "#555", borderRadius: "20px", padding: "2px 8px" } }, APP_STATUT_LBL[s.statut] || s.statut)),
+              e("div", { style: { fontSize: "12px", color: "#777", margin: "4px 0 10px" } }, (s.adresse || "—") + " · " + (s.nb_boites || 0) + " boîtes"),
+              e("div", { style: { display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap", fontSize: "11px", color: "#666" } },
+                e("span", null, "Inspection ", appBadge(a.inspection), " " + finFmtD(s.date_inspection)),
+                e("span", null, "Récup. ", appBadge(a.recuperation), " " + finFmtD(s.date_recuperation)))
+            )
+          })
+        )
+    )
+  }
+  function renderAppatageModals() {
+    var e = React.createElement
+    if (!appatageForm && !appatageDetail) return null
+    var inpS = { width: "100%", padding: "9px 11px", border: "1px solid #d8d5cc", borderRadius: "6px", fontSize: "13px", fontFamily: "inherit", boxSizing: "border-box" }
+    var lblS = { display: "block", fontSize: "11px", fontWeight: "600", color: "#666", marginBottom: "4px", marginTop: "10px" }
+    var setFF = function(k, v) { setAppatageForm(function(p) { return Object.assign({}, p, (function(){ var o={}; o[k]=v; return o })()) }) }
+    var wrap = function(titre, children, onClose) {
+      return e("div", { style: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1100, padding: "12px" }, onClick: onClose },
+        e("div", { onClick: function(ev) { ev.stopPropagation() }, style: { background: "#fff", borderRadius: "12px", padding: "22px", width: "460px", maxWidth: "96vw", maxHeight: "92vh", overflowY: "auto" } },
+          e("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" } },
+            e("h3", { style: { margin: 0, fontSize: "16px", fontWeight: "700", color: "#111" } }, titre),
+            e("button", { onClick: onClose, style: { background: "none", border: "none", fontSize: "20px", cursor: "pointer", color: "#888" } }, "×")),
+          children))
+    }
+    // Formulaire : nouvelle installation
+    if (appatageForm && appatageForm.mode === "new") {
+      var fo = appatageForm
+      return wrap("Nouvelle installation", e("div", null,
+        e("label", { style: lblS }, "Client / particulier"), e("input", { style: inpS, value: fo.client_nom, onChange: function(ev) { setFF("client_nom", ev.target.value) } }),
+        e("label", { style: lblS }, "Téléphone"), e("input", { style: inpS, value: fo.telephone, onChange: function(ev) { setFF("telephone", ev.target.value) } }),
+        e("label", { style: lblS }, "Adresse du site"), e("input", { style: inpS, value: fo.adresse, onChange: function(ev) { setFF("adresse", ev.target.value) } }),
+        e("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" } },
+          e("div", null, e("label", { style: lblS }, "Date mise à disposition"), e("input", { type: "date", style: inpS, value: fo.date_mise_dispo, onChange: function(ev) { setFF("date_mise_dispo", ev.target.value) } })),
+          e("div", null, e("label", { style: lblS }, "Nombre de boîtes"), e("input", { type: "number", min: "0", style: inpS, value: fo.nb_boites, onChange: function(ev) { setFF("nb_boites", ev.target.value) } }))),
+        e("div", { style: { fontSize: "11px", color: "#1a6b38", marginTop: "6px" } }, (function() { var ec = appatageEcheances(fo.date_mise_dispo); return "→ Inspection " + finFmtD(ec.date_inspection) + " · Récupération " + finFmtD(ec.date_recuperation) })()),
+        e("label", { style: lblS }, "N° des boîtes (optionnel)"), e("input", { style: inpS, value: fo.numeros_boites, onChange: function(ev) { setFF("numeros_boites", ev.target.value) } }),
+        e("label", { style: lblS }, "Technicien responsable"), e("select", { style: inpS, value: fo.technicien_id, onChange: function(ev) { setFF("technicien_id", ev.target.value) } }, e("option", { value: "" }, "· Aucun ·"), personnelAdmin.map(function(m) { return e("option", { key: m.id, value: m.id }, m.nom) })),
+        e("label", { style: lblS }, "Observations initiales"), e("textarea", { style: Object.assign({}, inpS, { minHeight: "54px" }), value: fo.observations_initiales, onChange: function(ev) { setFF("observations_initiales", ev.target.value) } }),
+        e("div", { style: { display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "16px" } },
+          e("button", { onClick: function() { setAppatageForm(null) }, style: { padding: "9px 16px", border: "1px solid #e0ddd6", background: "none", borderRadius: "6px", fontSize: "13px", cursor: "pointer", fontFamily: "inherit", color: "#555" } }, "Annuler"),
+          e("button", { disabled: appatageBusy, onClick: function() { var tn = (personnelAdmin.find(function(m) { return m.id === fo.technicien_id }) || {}).nom || null; actionAppatage({ action: "create_installation", client_nom: fo.client_nom, telephone: fo.telephone, adresse: fo.adresse, date_mise_dispo: fo.date_mise_dispo, nb_boites: fo.nb_boites, numeros_boites: fo.numeros_boites, technicien_id: fo.technicien_id || null, technicien_nom: tn, observations_initiales: fo.observations_initiales }, "Installation enregistrée.") }, style: { padding: "9px 18px", border: "none", background: "#0a2e1a", color: "#d4a920", borderRadius: "6px", fontSize: "13px", fontWeight: "700", cursor: "pointer", fontFamily: "inherit" } }, appatageBusy ? "…" : "Enregistrer")
+        )
+      ), function() { setAppatageForm(null) })
+    }
+    // Formulaires d'action (inspection / reappro / recuperation / prolongation / conservation)
+    if (appatageForm && appatageForm.mode) {
+      var m = appatageForm.mode, fa = appatageForm
+      var titres = { inspection: "Inspection (J+15)", reappro: "Réapprovisionnement", recuperation: "Récupération (J+30)", prolongation: "Prolongation", conservation: "Conservation par le client (DG)" }
+      var champs = null
+      if (m === "inspection") champs = e("div", null,
+        e("label", { style: lblS }, "Date réelle"), e("input", { type: "date", style: inpS, value: fa.date_reelle || "", onChange: function(ev) { setFF("date_reelle", ev.target.value) } }),
+        e("label", { style: lblS }, "État des boîtes"), e("input", { style: inpS, value: fa.etat_boites || "", onChange: function(ev) { setFF("etat_boites", ev.target.value) } }),
+        e("label", { style: lblS }, "Consommation des appâts"), e("input", { style: inpS, value: fa.consommation || "", onChange: function(ev) { setFF("consommation", ev.target.value) } }),
+        e("label", { style: lblS }, "Activité constatée"), e("input", { style: inpS, value: fa.activite || "", onChange: function(ev) { setFF("activite", ev.target.value) } }),
+        e("label", { style: lblS }, "Boîtes à réapprovisionner"), e("input", { type: "number", min: "0", style: inpS, value: fa.nb_a_reapprovisionner || "", onChange: function(ev) { setFF("nb_a_reapprovisionner", ev.target.value) } }),
+        e("label", { style: lblS }, "Observations"), e("textarea", { style: Object.assign({}, inpS, { minHeight: "48px" }), value: fa.observations || "", onChange: function(ev) { setFF("observations", ev.target.value) } }))
+      else if (m === "reappro") champs = e("div", null,
+        e("label", { style: lblS }, "Date réelle"), e("input", { type: "date", style: inpS, value: fa.date_reelle || "", onChange: function(ev) { setFF("date_reelle", ev.target.value) } }),
+        e("label", { style: lblS }, "Boîtes réapprovisionnées"), e("input", { type: "number", min: "0", style: inpS, value: fa.nb_boites || "", onChange: function(ev) { setFF("nb_boites", ev.target.value) } }),
+        e("label", { style: lblS }, "Quantité d'appâts"), e("input", { style: inpS, value: fa.qte_appats || "", onChange: function(ev) { setFF("qte_appats", ev.target.value) } }),
+        e("label", { style: lblS }, "Observations"), e("textarea", { style: Object.assign({}, inpS, { minHeight: "48px" }), value: fa.observations || "", onChange: function(ev) { setFF("observations", ev.target.value) } }))
+      else if (m === "recuperation") champs = e("div", null,
+        e("label", { style: lblS }, "Date réelle"), e("input", { type: "date", style: inpS, value: fa.date_reelle || "", onChange: function(ev) { setFF("date_reelle", ev.target.value) } }),
+        e("label", { style: lblS }, "Boîtes récupérées"), e("input", { type: "number", min: "0", style: inpS, value: fa.nb_boites_recuperees || "", onChange: function(ev) { setFF("nb_boites_recuperees", ev.target.value) } }),
+        e("label", { style: lblS }, "Boîtes manquantes/endommagées"), e("input", { type: "number", min: "0", style: inpS, value: fa.nb_boites_manquantes || "", onChange: function(ev) { setFF("nb_boites_manquantes", ev.target.value) } }),
+        e("label", { style: lblS }, "Récupérée par"), e("input", { style: inpS, value: fa.par || "", onChange: function(ev) { setFF("par", ev.target.value) } }),
+        e("label", { style: { display: "flex", alignItems: "center", gap: "8px", marginTop: "12px", fontSize: "13px", color: "#111" } }, e("input", { type: "checkbox", checked: !!fa.confirmer_cloture, onChange: function(ev) { setFF("confirmer_cloture", ev.target.checked) } }), "Confirmer la clôture (si tout est récupéré)"),
+        e("label", { style: lblS }, "Observations"), e("textarea", { style: Object.assign({}, inpS, { minHeight: "48px" }), value: fa.observations || "", onChange: function(ev) { setFF("observations", ev.target.value) } }))
+      else if (m === "prolongation") champs = e("div", null,
+        e("label", { style: lblS }, "Nouvelle date de récupération"), e("input", { type: "date", style: inpS, value: fa.nouvelle_date_recuperation || "", onChange: function(ev) { setFF("nouvelle_date_recuperation", ev.target.value) } }),
+        e("label", { style: lblS }, "Motif"), e("textarea", { style: Object.assign({}, inpS, { minHeight: "48px" }), value: fa.motif || "", onChange: function(ev) { setFF("motif", ev.target.value) } }))
+      else if (m === "conservation") champs = e("div", null,
+        e("p", { style: { fontSize: "12px", color: "#8a6d3b", background: "#fcf8ee", border: "1px solid #f0e3c0", borderRadius: "8px", padding: "9px 11px" } }, "Décision réservée à la Direction Générale : le particulier conserve le matériel."),
+        e("label", { style: lblS }, "Motif / décision"), e("textarea", { style: Object.assign({}, inpS, { minHeight: "48px" }), value: fa.motif || "", onChange: function(ev) { setFF("motif", ev.target.value) } }))
+      var submit = function() {
+        var p = { id: fa.id }
+        if (m === "inspection") Object.assign(p, { action: "record_inspection", date_reelle: fa.date_reelle || null, etat_boites: fa.etat_boites, consommation: fa.consommation, activite: fa.activite, nb_a_reapprovisionner: fa.nb_a_reapprovisionner, observations: fa.observations })
+        else if (m === "reappro") Object.assign(p, { action: "record_reappro", date_reelle: fa.date_reelle || null, nb_boites: fa.nb_boites, qte_appats: fa.qte_appats, observations: fa.observations })
+        else if (m === "recuperation") Object.assign(p, { action: "record_recuperation", date_reelle: fa.date_reelle || null, nb_boites_recuperees: fa.nb_boites_recuperees, nb_boites_manquantes: fa.nb_boites_manquantes, par: fa.par, confirmer_cloture: !!fa.confirmer_cloture, observations: fa.observations })
+        else if (m === "prolongation") Object.assign(p, { action: "prolonger_suivi", nouvelle_date_recuperation: fa.nouvelle_date_recuperation, motif: fa.motif })
+        else if (m === "conservation") Object.assign(p, { action: "decision_conservation", motif: fa.motif })
+        actionAppatage(p, "Action enregistrée.")
+      }
+      return wrap(titres[m] || "Action", e("div", null, champs,
+        e("div", { style: { display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "16px" } },
+          e("button", { onClick: function() { setAppatageForm(null) }, style: { padding: "9px 16px", border: "1px solid #e0ddd6", background: "none", borderRadius: "6px", fontSize: "13px", cursor: "pointer", fontFamily: "inherit", color: "#555" } }, "Annuler"),
+          e("button", { disabled: appatageBusy, onClick: submit, style: { padding: "9px 18px", border: "none", background: "#0a2e1a", color: "#d4a920", borderRadius: "6px", fontSize: "13px", fontWeight: "700", cursor: "pointer", fontFamily: "inherit" } }, appatageBusy ? "…" : "Enregistrer")
+        )
+      ), function() { setAppatageForm(null) })
+    }
+    // Détail d'un suivi + historique
+    if (appatageDetail) {
+      var s = appatageDetail.suivi, evs = appatageDetail.evenements, now2 = new Date().toISOString(), al = appatageAlertes(s, now2)
+      var openAct = function(mode) { setAppatageForm(Object.assign({ mode: mode, id: s.id, date_reelle: new Date().toISOString().slice(0, 10) }, mode === "recuperation" ? { nb_boites_recuperees: s.nb_boites } : {})) }
+      var abtn = function(label, mode, col) { return e("button", { onClick: function() { openAct(mode) }, style: { fontSize: "12px", fontWeight: "700", border: "1px solid " + (col || "#0a2e1a"), background: "#fff", color: col || "#0a2e1a", borderRadius: "6px", padding: "6px 12px", cursor: "pointer", fontFamily: "inherit" } }, label) }
+      var TYPE_LBL = { creation: "Création", inspection: "Inspection", reapprovisionnement: "Réapprovisionnement", recuperation: "Récupération", prolongation: "Prolongation", decision_conservation: "Conservation (DG)", modif_echeance: "Report d'échéance" }
+      return wrap(s.client_nom || "Fiche de suivi", e("div", null,
+        e("div", { style: { fontSize: "12px", color: "#555", lineHeight: "1.7" } },
+          e("div", null, (s.adresse || "—") + (s.telephone ? " · " + s.telephone : "")),
+          e("div", null, (s.nb_boites || 0) + " boîtes" + (s.numeros_boites ? " (" + s.numeros_boites + ")" : "") + (s.technicien_nom ? " · " + s.technicien_nom : "")),
+          e("div", null, "Mise à dispo " + finFmtD(s.date_mise_dispo) + " · Statut : ", e("b", null, APP_STATUT_LBL[s.statut] || s.statut)),
+          e("div", { style: { marginTop: "6px" } }, "Inspection ", appBadge(al.inspection), " " + finFmtD(s.date_inspection) + "  ·  Récupération ", appBadge(al.recuperation), " " + finFmtD(s.date_recuperation)),
+          (s.nb_boites_recuperees != null) ? e("div", null, "Récupérées : " + s.nb_boites_recuperees + (s.nb_boites_manquantes ? " · manquantes : " + s.nb_boites_manquantes : "")) : null),
+        e("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", margin: "14px 0" } },
+          abtn("Inspection", "inspection"), abtn("Réappro", "reappro"), abtn("Récupération", "recuperation"), abtn("Prolonger", "prolongation", "#9a4a06"),
+          canWrite !== false ? abtn("Conservation (DG)", "conservation", "#185FA5") : null),
+        e("div", { style: { fontSize: "11px", fontWeight: "700", color: "#888", textTransform: "uppercase", margin: "6px 0" } }, "Historique"),
+        e("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } },
+          (evs || []).length === 0 ? e("div", { style: { fontSize: "12px", color: "#999" } }, "Aucun événement.") : (evs || []).map(function(ev2) {
+            return e("div", { key: ev2.id, style: { fontSize: "12px", color: "#444", borderLeft: "2px solid #e0ddd6", paddingLeft: "10px" } },
+              e("b", null, TYPE_LBL[ev2.type] || ev2.type), " · " + (ev2.date_reelle ? finFmtD(ev2.date_reelle) + " · " : "") + (ev2.auteur || "") ,
+              ev2.details && Object.keys(ev2.details).length ? e("div", { style: { color: "#888", fontSize: "11px" } }, Object.entries(ev2.details).filter(function(kv) { return kv[1] != null && kv[1] !== "" }).map(function(kv) { return kv[0] + ": " + kv[1] }).join(" · ")) : null)
+          }))
+      ), function() { setAppatageDetail(null) })
+    }
+    return null
+  }
   function renderOnglets() {
     var docsEnAttente = certsList.filter(function(c) { return !c.envoye }).length + fichesList.filter(function(f) { return !f.envoye }).length
     return React.createElement("div", { style: { display: "flex", gap: "4px", marginBottom: "24px", borderBottom: "2px solid #e8e6e0", paddingBottom: "0" } },
-      [["centre", "✅ À faire"], ["prospection", "🎯 Prospection"], ["execution", "🔧 Exécution"], ["clients", "Clients"], ["portefeuille", "📈 Portefeuille"], ["contrats", "Contrats"], ["devis", "Devis"], ["analyse", "Analyse"], ["documents", "Documents"], ["mes-depenses", "🧾 Mes dépenses"], ["depenses-validation", depValiderCount > 0 ? "✅ Dépenses à valider (" + depValiderCount + ")" : "✅ Dépenses à valider"], ["finances", "Finances"]].filter(function(t) {
+      [["centre", "✅ À faire"], ["prospection", "🎯 Prospection"], ["execution", "🔧 Exécution"], ["clients", "Clients"], ["portefeuille", "📈 Portefeuille"], ["contrats", "Contrats"], ["devis", "Devis"], ["analyse", "Analyse"], ["documents", "Documents"], ["appatage", "📦 Boîtes d'appâtage"], ["mes-depenses", "🧾 Mes dépenses"], ["depenses-validation", depValiderCount > 0 ? "✅ Dépenses à valider (" + depValiderCount + ")" : "✅ Dépenses à valider"], ["finances", "Finances"]].filter(function(t) {
         if (t[0] === "depenses-validation") return canWrite !== false   // DG uniquement
         return vueAutorisee(t[0])
       }).map(function(t) {
@@ -8529,6 +8727,8 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite, vuesAutorise
     vue === "documents" ? renderVueDocuments() : null,
     vue === "mes-depenses" ? renderMesDepenses() : null,
     vue === "depenses-validation" ? renderValidationDepenses() : null,
+    vue === "appatage" ? renderAppatage() : null,
+    renderAppatageModals(),
     renderDepModal(),
     renderSiteModal()
   )

@@ -213,3 +213,22 @@ create trigger t_fail_compta before insert on public.depenses_globales for each 
 insert into public.depenses_soumissions(statut,soumis_par,montant,devis_id) values
   ('soumise','fn@x',12345,null),   -- validation OK -> depenses_globales
   ('soumise','fn@x',66666,null);   -- insertion comptable échoue -> rollback
+
+-- ─── Suivi des boîtes d'appâtage (migration 20261221120000) ───
+create or replace function public.peut_ecrire_appatage() returns boolean
+  language sql stable security definer set search_path to '' as $$
+  select exists (select 1 from public.admin_acces a where a.email=(auth.jwt()->>'email') and a.actif
+    and (a.role='admin' or coalesce((a.permissions->>'create:appatage')::boolean,false) or coalesce((a.permissions->>'update:appatage')::boolean,false)));
+$$;
+alter function public.peut_ecrire_appatage() owner to postgres;
+create table public.appatage_suivis (id uuid primary key default gen_random_uuid(), statut text default 'en_cours', nb_boites integer default 0, date_mise_dispo date);
+alter table public.appatage_suivis enable row level security;
+grant select, insert, update, delete on public.appatage_suivis to authenticated, service_role;
+create policy "appatage_service_all" on public.appatage_suivis to service_role using (true) with check (true);
+create policy "appatage_select" on public.appatage_suivis for select to authenticated using (public.peut_lire('appatage'));
+create policy "appatage_insert" on public.appatage_suivis for insert to authenticated with check (public.is_admin() or public.peut_ecrire_appatage());
+create policy "appatage_update" on public.appatage_suivis for update to authenticated using (public.is_admin() or public.peut_ecrire_appatage()) with check (public.is_admin() or public.peut_ecrire_appatage());
+create policy "appatage_delete" on public.appatage_suivis for delete to authenticated using (public.is_admin());
+insert into public.admin_acces(email,nom,role,actif,permissions) values
+  ('appat@x','Tech Appatage','commercial',true,'{"read:appatage":true,"create:appatage":true,"update:appatage":true}');
+insert into public.appatage_suivis(statut,nb_boites) values ('en_cours',5),('recuperation_partielle',3);
