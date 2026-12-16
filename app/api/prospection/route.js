@@ -129,6 +129,10 @@ export async function POST(req) {
   if (action === "add_prospect") {
     const p = body.prospect || {}
     if (!p.nom) return Response.json({ error: "nom requis" }, { status: 400 })
+    // Inc. habilitations : affectation par défaut au responsable commercial configuré
+    // (paramètre commercial_par_defaut), si aucun commercial n'est fourni.
+    let commercialDefaut = null
+    try { const { data: pr } = await supabase.from("parametres").select("valeur").eq("cle", "commercial_par_defaut").maybeSingle(); if (pr && pr.valeur) commercialDefaut = pr.valeur } catch (e) {}
     const { data, error } = await supabase.from("prospects").insert({
       nom: p.nom, categorie: p.categorie || null, segment: p.segment || null,
       telephone: p.telephone || null, whatsapp: p.whatsapp || null,
@@ -136,7 +140,7 @@ export async function POST(req) {
       ville: p.ville || "Cotonou", adresse: p.adresse || null,
       source: p.source || "manuel", campagne: p.campagne || null,
       montant_potentiel: (p.montant_potentiel === "" || p.montant_potentiel == null) ? null : Number(p.montant_potentiel),
-      besoin: p.besoin || null, commercial_email: p.commercial_email || null,
+      besoin: p.besoin || null, commercial_email: p.commercial_email || commercialDefaut || null,
     }).select().single()
     if (error) return Response.json({ error: error.message }, { status: 500 })
     return Response.json({ ok: true, prospect: data })

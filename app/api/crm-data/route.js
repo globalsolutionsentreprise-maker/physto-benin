@@ -4,6 +4,7 @@ import { datesPassages, planifierPassages, montantDuPassage, paiementsParPassage
 import { normaliserSite } from "@/lib/sites.mjs"
 import { classerClient, statutClientValide } from "@/lib/cycle-vie-client.mjs"
 import { validerAjoutInteraction, relanceStatutValide } from "@/lib/interactions-client.mjs"
+import { autoriseAction } from "@/lib/permissions.mjs"
 
 export const dynamic = "force-dynamic"
 
@@ -78,9 +79,16 @@ async function expirerDevisEnRetard(supabase) {
 
 export async function GET(req) {
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
-  if (!await verifyAdmin(req)) return Response.json({ error: "Non autorisé" }, { status: 401 })
+  const getUser = await verifyAdmin(req, { allowRoles: ["commercial"] })
+  if (!getUser) return Response.json({ error: "Non autorisé" }, { status: 401 })
   const url = new URL(req.url)
   const action = url.searchParams.get("action")
+  // Habilitations : toutes les actions GET sont des lectures. Le payload par défaut
+  // (sans action) agrège des données financières -> réservé admin/lecture ; un autre
+  // rôle n'accède qu'aux lectures couvertes par une capacité accordée.
+  if (!autoriseAction(getUser, action || "get_crm_payload", true)) {
+    return Response.json({ error: "Droits insuffisants." }, { status: 403 })
+  }
 
   if (action === "get_leads") {
     const { data: leads } = await supabase
@@ -259,13 +267,15 @@ function fail(error, status = 500) {
 
 export async function POST(req) {
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
-  const adminUser = await verifyAdmin(req)
+  const adminUser = await verifyAdmin(req, { allowRoles: ["commercial"] })
   if (!adminUser) return Response.json({ error: "Non autorisé" }, { status: 401 })
   const body = await req.json()
   const { action } = body
 
-  // Séparation des rôles : "lecture" consulte, seul "admin" écrit/supprime/touche l'argent.
-  if (!CRM_READ_ACTIONS.has(action) && adminUser.acces_role !== "admin") {
+  // Habilitations fines : admin = tout ; lecture = lectures ; autres rôles (ex.
+  // commercial) = uniquement les actions couvertes par une capacité accordée. Les
+  // écritures crm-data restent admin only (aucune capacité write n'y est câblée).
+  if (!autoriseAction(adminUser, action, CRM_READ_ACTIONS.has(action))) {
     return Response.json({ error: "Droits insuffisants : compte en lecture seule." }, { status: 403 })
   }
 

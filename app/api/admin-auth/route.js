@@ -4,6 +4,7 @@ import { NextResponse } from "next/server"
 // vérifie : jeton Bearer valide + appartenance ACTIVE à admin_acces, et expose le
 // rôle métier sous `user.acces_role` (JAMAIS user.role = "authenticated" côté Auth).
 import { verifyAdmin } from "@/lib/verify-admin"
+import { normaliserPermissions, capacitesAccordees } from "@/lib/permissions.mjs"
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -126,8 +127,20 @@ export async function POST(req) {
   }
 
   if (action === "update_user") {
-    const { email, nom, role, actif } = body
-    await db.from("admin_acces").update({ nom, role, actif }).eq("email", email)
+    const { email, nom, role, actif, permissions } = body
+    const patch = { nom, role, actif }
+    // Habilitations fines : normalisées (seules capacités accordables connues).
+    if (permissions !== undefined) patch.permissions = normaliserPermissions(permissions)
+    await db.from("admin_acces").update(patch).eq("email", email)
+    // Traçabilité du changement d'habilitation / de statut.
+    try {
+      await db.from("admin_journal").insert({
+        user_email: user.email, user_nom: user.email,
+        action: "maj_habilitations",
+        details: "Compte " + email + " : rôle=" + role + ", actif=" + actif
+          + (patch.permissions ? ", capacités=[" + capacitesAccordees(patch.permissions).join(", ") + "]" : ""),
+      })
+    } catch (e) {}
     return NextResponse.json({ ok: true })
   }
 

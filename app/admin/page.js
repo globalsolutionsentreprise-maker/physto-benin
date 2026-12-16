@@ -6,6 +6,7 @@ import QRCode from "qrcode"
 import { appendEnglishPage, DEVIS_EN, RAPPORT_INTERV_EN, CERT_EN } from "@/lib/doc-bilingue"
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts"
 import { resumeContrat, dateFinContrat, paiementsParPassages } from "@/lib/contrat-analyse.mjs"
+import { MODULES as PERM_MODULES, CAPABILITES as PERM_CAPS, capacitesJusquau as permNiveau } from "@/lib/permissions.mjs"
 import { clientMatchesQuery } from "@/lib/client-search.mjs"
 import { clientMatchStatut } from "@/lib/filtre-statut.mjs"
 import { filtrerClients, repartitionStatuts, bornesPeriode, compterNouveauxClients, entreesSortiesActif, compterConversions, tauxConversion, indexDevisParId, DEBUT_SUIVI } from "@/lib/pilotage-cycle-vie.mjs"
@@ -65,6 +66,10 @@ export default function Admin() {
   const [setupNom, setSetupNom] = useState("")
   const [currentUser, setCurrentUser] = useState(null)
   const [adminUsers, setAdminUsers] = useState([])
+  // Habilitations fines (espace DG) : utilisateur dont on édite les capacités + état d'édition.
+  const [permPanel, setPermPanel] = useState(null)   // email ciblé ou null
+  const [permEdit, setPermEdit] = useState({})       // { "read:clients": true, ... }
+  const [permSaving, setPermSaving] = useState(false)
   const [journalEntries, setJournalEntries] = useState([])
   const [formAcces, setFormAcces] = useState({ email: "", nom: "", role: "lecture", password: "" })
   const [accesSaving, setAccesSaving] = useState(false)
@@ -1294,11 +1299,14 @@ export default function Admin() {
                           </div>
                           <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                             <span style={{ fontSize: "11px", fontWeight: "700", backgroundColor: u.role === "admin" ? "#f0fdf4" : "#f8f7f4", color: u.role === "admin" ? "#1a6b38" : "#666", border: "1px solid " + (u.role === "admin" ? "#bbf7d0" : "#e0ddd6"), borderRadius: "20px", padding: "3px 10px" }}>
-                              {u.role === "admin" ? "Admin" : "Lecture"}
+                              {u.role === "admin" ? "Admin" : u.role === "commercial" ? "Commercial" : "Lecture"}
                             </span>
                             <span style={{ fontSize: "11px", fontWeight: "700", backgroundColor: u.actif ? "#fff" : "#fef2f2", color: u.actif ? "#1a6b38" : "#991b1b", border: "1px solid " + (u.actif ? "#bbf7d0" : "#fecaca"), borderRadius: "20px", padding: "3px 10px" }}>
                               {u.actif ? "Actif" : "Désactivé"}
                             </span>
+                            {u.role !== "admin" && (
+                              <button onClick={function() { setPermPanel(u.email); setPermEdit(Object.assign({}, u.permissions || {})) }} style={{ background: "none", border: "1px solid #cfe0f0", color: "#1e40af", borderRadius: "6px", padding: "5px 10px", fontSize: "11px", cursor: "pointer", fontFamily: "inherit" }}>Habilitations</button>
+                            )}
                             {u.email !== currentUser?.email && (
                               <button onClick={async function() {
                                 if (!confirm("Désactiver / réactiver cet utilisateur ?")) return
@@ -1324,6 +1332,57 @@ export default function Admin() {
                   </div>
                 )}
               </div>
+
+              {permPanel && (function() {
+                var cible = adminUsers.find(function(x) { return x.email === permPanel }) || {}
+                var toggle = function(cle) { setPermEdit(function(p) { var n = Object.assign({}, p); if (n[cle]) { delete n[cle] } else { n[cle] = true } return n }) }
+                var appliquerNiveau = function(niv) { var n = {}; permNiveau(niv).forEach(function(c) { n[c] = true }); setPermEdit(n) }
+                var sauver = async function() {
+                  setPermSaving(true)
+                  try {
+                    await fetch("/api/admin-auth", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: "update_user", email: cible.email, nom: cible.nom, role: cible.role, actif: cible.actif, permissions: permEdit }) })
+                    await chargerAdminData()
+                    setPermPanel(null)
+                  } catch (e) { alert("Erreur réseau") }
+                  setPermSaving(false)
+                }
+                return (
+                  <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: "20px" }} onClick={function() { setPermPanel(null) }}>
+                    <div onClick={function(e) { e.stopPropagation() }} style={{ background: "#fff", borderRadius: "12px", padding: "24px", maxWidth: "620px", width: "100%", maxHeight: "85vh", overflow: "auto" }}>
+                      <div style={{ fontSize: "15px", fontWeight: "800", color: "#111", marginBottom: "2px" }}>Habilitations — {cible.nom}</div>
+                      <div style={{ fontSize: "12px", color: "#888", marginBottom: "14px" }}>{permPanel} · rôle technique « {cible.role} » (inchangé). La suppression reste réservée aux administrateurs.</div>
+                      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "16px", alignItems: "center" }}>
+                        <span style={{ fontSize: "11px", fontWeight: "700", color: "#888" }}>Raccourcis :</span>
+                        {[1, 2, 3, 4].map(function(niv) { return <button key={niv} onClick={function() { appliquerNiveau(niv) }} style={{ fontSize: "12px", padding: "5px 12px", borderRadius: "20px", border: "1px solid #e0ddd6", background: "#fff", cursor: "pointer", fontFamily: "inherit" }}>{"Niveau " + niv}</button> })}
+                        <button onClick={function() { setPermEdit({}) }} style={{ fontSize: "12px", padding: "5px 12px", borderRadius: "20px", border: "1px solid #fecaca", color: "#991b1b", background: "#fff", cursor: "pointer", fontFamily: "inherit" }}>Tout retirer</button>
+                      </div>
+                      {PERM_MODULES.map(function(m) {
+                        var caps = PERM_CAPS.filter(function(c) { return c.module === m.cle && c.accordable })
+                        if (!caps.length) return null
+                        return (
+                          <div key={m.cle} style={{ borderTop: "1px solid #f0ede6", padding: "8px 0" }}>
+                            <div style={{ fontSize: "12px", fontWeight: "700", color: "#444", marginBottom: "4px" }}>{m.label}</div>
+                            <div style={{ display: "flex", gap: "14px", flexWrap: "wrap" }}>
+                              {caps.map(function(c) {
+                                return (
+                                  <label key={c.cle} style={{ fontSize: "12px", color: "#555", display: "inline-flex", alignItems: "center", gap: "5px", cursor: "pointer" }}>
+                                    <input type="checkbox" checked={!!permEdit[c.cle]} onChange={function() { toggle(c.cle) }} />
+                                    {c.action === "read" ? "Lecture" : c.action === "create" ? "Création" : "Modification"}
+                                  </label>
+                                )
+                              })}
+                            </div>
+                          </div>
+                        )
+                      })}
+                      <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "18px" }}>
+                        <button onClick={function() { setPermPanel(null) }} style={{ fontSize: "13px", padding: "8px 16px", borderRadius: "6px", border: "1px solid #e0ddd6", background: "#fff", cursor: "pointer", fontFamily: "inherit" }}>Annuler</button>
+                        <button disabled={permSaving} onClick={sauver} style={{ fontSize: "13px", fontWeight: "700", padding: "8px 18px", borderRadius: "6px", border: "none", background: "#0a2e1a", color: "#fff", cursor: permSaving ? "wait" : "pointer", fontFamily: "inherit" }}>{permSaving ? "…" : "Enregistrer"}</button>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })()}
 
               {/* Formulaire ajout utilisateur */}
               <div style={{ backgroundColor: "#f8f7f4", border: "1px solid #e8e6e0", borderRadius: "12px", padding: "24px" }}>

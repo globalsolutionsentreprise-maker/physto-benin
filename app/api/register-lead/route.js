@@ -46,8 +46,10 @@ export async function POST(req) {
     try {
       const resendKey = process.env.RESEND_API_KEY
       const notifyTo = process.env.LEAD_NOTIFY_EMAIL || "direction@phyto-benin.com"
-      // Équipe commerciale (Fabrice) en copie des leads entrants, comme le compte global.
-      const equipeCommerciale = ["adossoub1@gmail.com"]
+      // Destinataire commercial des leads : paramètre commercial_par_defaut s'il est
+      // défini (modifiable depuis l'espace DG), sinon l'adresse historique par défaut.
+      let equipeCommerciale = ["adossoub1@gmail.com"]
+      try { const { data: pr } = await supabase.from("parametres").select("valeur").eq("cle", "commercial_par_defaut").maybeSingle(); if (pr && pr.valeur) equipeCommerciale = [pr.valeur] } catch (e) {}
       if (resendKey) {
         const rows = [
           ["Nom", nom],
