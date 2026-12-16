@@ -116,7 +116,11 @@ begin
   return s;
 end $$;
 ALTER FUNCTION "public"."valider_depense_soumission"("uuid","text") OWNER TO "postgres";
-REVOKE ALL ON FUNCTION "public"."valider_depense_soumission"("uuid","text") FROM PUBLIC;
+-- IMPORTANT : Supabase accorde par défaut (ALTER DEFAULT PRIVILEGES) EXECUTE à anon/authenticated
+-- sur toute nouvelle fonction. Un simple REVOKE FROM PUBLIC ne suffit donc PAS : il faut révoquer
+-- explicitement à anon ET authenticated, sinon un commercial pourrait appeler la RPC pour
+-- s'auto-valider. EXECUTE est réservé à service_role (l'API, après contrôle acces_role='admin').
+REVOKE ALL ON FUNCTION "public"."valider_depense_soumission"("uuid","text") FROM PUBLIC, "anon", "authenticated";
 GRANT EXECUTE ON FUNCTION "public"."valider_depense_soumission"("uuid","text") TO "service_role";
 
 -- Bucket privé pour les justificatifs (lecture/écriture via service_role uniquement, côté API).

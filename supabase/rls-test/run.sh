@@ -104,6 +104,8 @@ assert "2e appel (double-clic) => TOUJOURS 1 écriture"      1 "$(psql "$DB" -tA
 psql "$DB" -q -c "select public.valider_depense_soumission('$ID_FAIL','admin@x')" >/dev/null 2>&1
 assert "échec comptable => soumission reste soumise"  soumise "$(psql "$DB" -tAXq -c "select statut from public.depenses_soumissions where id='$ID_FAIL'")"
 assert "échec comptable => AUCUNE écriture (rollback)"      0 "$(psql "$DB" -tAXq -c "select count(*) from public.depenses_globales where montant=66666")"
+assert "valider : EXECUTE refusé à authenticated (anti auto-validation)" f "$(psql "$DB" -tAXq -c "select has_function_privilege('authenticated','public.valider_depense_soumission(uuid,text)','EXECUTE')")"
+assert "valider : EXECUTE accordé à service_role"           t "$(psql "$DB" -tAXq -c "select has_function_privilege('service_role','public.valider_depense_soumission(uuid,text)','EXECUTE')")"
 
 echo "────────────────────────────"
 if [ "$FAILS" -eq 0 ]; then echo "RLS DIRECT TESTS: TOUS PASSÉS"; else echo "RLS DIRECT TESTS: $FAILS ÉCHEC(S)"; fi

@@ -202,6 +202,8 @@ begin
   return s;
 end $$;
 alter function public.valider_depense_soumission(uuid,text) owner to postgres;
+revoke all on function public.valider_depense_soumission(uuid,text) from public, anon, authenticated;
+grant execute on function public.valider_depense_soumission(uuid,text) to service_role;
 -- Trigger de test : fait échouer l'écriture comptable pour un montant sentinelle (66666),
 -- afin de vérifier le rollback (aucune validation si la comptabilisation échoue).
 create or replace function public._fail_compta() returns trigger language plpgsql as $$
