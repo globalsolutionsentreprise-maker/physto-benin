@@ -41,4 +41,6 @@ assert "Olivier ajouté une seule fois" 1 "$(psql "$DB" -tAXq -c "select count(*
 assert "Josué non dupliqué" 1 "$(psql "$DB" -tAXq -c "select count(*) from public.personnel where lower(nom)='sossou';")"
 assert "Fabrice non dupliqué" 1 "$(psql "$DB" -tAXq -c "select count(*) from public.personnel where lower(nom)='adossou';")"
 assert "Olivier = LOKO, Olivier, Technicien" "LOKO|Olivier|Technicien" "$(psql "$DB" -tAXq -c "select nom||'|'||prenom||'|'||poste from public.personnel where lower(nom)='loko';")"
+assert "Fabrice poste = Responsable technico-commercial" "Responsable technico-commercial" "$(psql "$DB" -tAXq -c "select poste from public.personnel where lower(nom)='adossou';")"
+assert "Aude = GNANHOUIKPE, Aude Christian, Technicien" "GNANHOUIKPE|Aude Christian|Technicien" "$(psql "$DB" -tAXq -c "select nom||'|'||prenom||'|'||poste from public.personnel where lower(nom)='gnanhouikpe';")"
 echo "────"; [ "$FAILS" -eq 0 ] && echo "RÉFÉRENTIEL: TOUS PASSÉS" || echo "RÉFÉRENTIEL: $FAILS ÉCHEC(S)"; exit $FAILS

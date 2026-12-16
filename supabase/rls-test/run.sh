@@ -25,6 +25,8 @@ rows()      { psql "$DB" -tAXq -c "set role authenticated; select set_config('re
 rows_role() { psql "$DB" -tAXq -c "set role $1; select set_config('request.jwt.claims','${3:-{}}',false); select count(*) from public.$2;" 2>/dev/null | tail -1; }
 wr()        { psql "$DB" -v ON_ERROR_STOP=1 -tAXq -c "set role authenticated; select set_config('request.jwt.claims','{\"email\":\"$1\"}',false); $2;" >/dev/null 2>&1 && echo OK || echo DENIED; }
 upd()       { psql "$DB" -tAXq -c "set role authenticated; select set_config('request.jwt.claims','{\"email\":\"$1\"}',false); with x as ($2 returning 1) select count(*) from x;" 2>/dev/null | tail -1; }
+# SELECT d'une colonne précise : OK si le privilège colonne l'autorise, DENIED sinon.
+selcol()    { psql "$DB" -v ON_ERROR_STOP=1 -tAXq -c "set role $1; select set_config('request.jwt.claims','{\"email\":\"$2\"}',false); select $3 from public.interventions limit 1;" >/dev/null 2>&1 && echo OK || echo DENIED; }
 assert()    { if [ "$2" = "$3" ]; then echo "PASS  $1 => $3"; else echo "FAIL  $1 attendu=$2 obtenu=$3"; FAILS=$((FAILS+1)); fi; }
 
 echo "── Lecture par profil ──"
@@ -40,6 +42,13 @@ assert "fabrice lit certificats"                    1 "$(rows fabrice@x certific
 assert "fabrice lit rapports_visite"                1 "$(rows fabrice@x rapports_visite)"
 assert "fabrice NE lit PAS depenses_globales"       0 "$(rows fabrice@x depenses_globales)"
 assert "fabrice NE lit PAS depenses_devis"          0 "$(rows fabrice@x depenses_devis)"
+
+echo "── Montants d'intervention : colonnes financières protégées ──"
+assert "fabrice lit colonne opérationnelle (statut)"       OK     "$(selcol authenticated fabrice@x statut)"
+assert "fabrice NE lit PAS montant_du (colonne finances)"  DENIED "$(selcol authenticated fabrice@x montant_du)"
+assert "fabrice NE lit PAS montant_prestataire"            DENIED "$(selcol authenticated fabrice@x montant_prestataire)"
+assert "admin NE lit PAS montant_du en direct (via API seulement)" DENIED "$(selcol authenticated admin@x montant_du)"
+assert "service_role lit montant_du (bypass, pour API finances)"   OK     "$(selcol service_role x montant_du)"
 
 echo "── Déni par défaut / granularité ──"
 assert "commercial nu NE lit PAS clients"           0 "$(rows bare@x clients)"

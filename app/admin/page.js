@@ -2081,7 +2081,10 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite, vuesAutorise
       db.from("fiches_passage").select("*").order("created_at", { ascending: false }),
       db.from("rapports_visite").select("*").order("created_at", { ascending: false }),
       db.from("rapports_intervention").select("*").order("created_at", { ascending: false }),
-      db.from("interventions").select("*, personnel(id,nom,prenom)").order("date_intervention"),
+      // Colonnes OPÉRATIONNELLES uniquement : les montants (prestataire/dû/payé) sont
+      // réservés au périmètre finances (RLS colonne 20261219120000) et chargés à part via
+      // l'API finances pour les utilisateurs autorisés (cf. merge plus bas).
+      db.from("interventions").select("id, devis_id, personnel_id, personnel_ids, date_intervention, heure_debut, statut, client_nom, adresse, notes, type_passage, date_facture, date_paiement, fiche_token, fiche_remplie_at, fiche_draft, created_at, personnel(id,nom,prenom)").order("date_intervention"),
       db.from("contrats").select("*").order("created_at", { ascending: false }),
       db.from("personnel").select("id, nom, prenom, poste").order("nom"),
     ])
@@ -2102,11 +2105,26 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite, vuesAutorise
       return Promise.all([
         fetch("/api/crm-data?action=get_leads", { headers: { "Authorization": "Bearer " + token } }).then(function(r) { return r.json() }),
         fetch("/api/crm-data?action=get_clients", { headers: { "Authorization": "Bearer " + token } }).then(function(r) { return r.json() }),
+        // Montants financiers des interventions : API réservée read:finances. 403 pour un
+        // commercial sans finances -> on ne fusionne rien (montants absents, pas d'erreur).
+        fetch("/api/crm-data?action=get_interventions_finance", { headers: { "Authorization": "Bearer " + token } }).then(function(r) { return r.ok ? r.json() : { interventions: [] } }).catch(function() { return { interventions: [] } }),
       ])
     }).then(function(results) {
       setLeads(results[0].leads || [])
       setClients(results[1].clients || [])
       setClientsLoaded(true)
+      var fin = (results[2] && results[2].interventions) || []
+      if (fin.length) {
+        var byId = {}; fin.forEach(function(f) { byId[f.id] = f })
+        // Réintègre les montants dans la liste d'interventions pour les vues financières
+        // (frise d'encaissement, statut de paiement des contrats). Sans finances : inchangé.
+        setInterventionsList(function(prev) {
+          return (prev || []).map(function(i) {
+            var m = byId[i.id]
+            return m ? Object.assign({}, i, { montant_prestataire: m.montant_prestataire, montant_du: m.montant_du, montant_paye: m.montant_paye }) : i
+          })
+        })
+      }
     }).catch(function() {})
   }
 

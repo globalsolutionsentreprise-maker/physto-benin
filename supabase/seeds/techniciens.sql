@@ -19,13 +19,13 @@ INSERT INTO public.personnel (nom, prenom, poste, statut)
 SELECT 'LOKO', 'Olivier', 'Technicien', 'actif'
 WHERE NOT EXISTS (SELECT 1 FROM public.personnel WHERE lower(nom) = 'loko');
 
--- NOTE 1 — DÉCISION DG REQUISE (non appliqué) :
--- Fabrice ADOSSOU figure avec le poste « Directeur Technique ». La mission demande
--- la fonction « Responsable technico-commercial / Technicien ». Ce changement MODIFIE
--- un intitulé existant : il reste à valider par le DG. Pour l'appliquer, décommenter :
---
--- UPDATE public.personnel SET poste = 'Responsable technico-commercial / Technicien'
---   WHERE lower(nom) = 'adossou' AND lower(coalesce(prenom,'')) = 'fabrice';
+-- Fabrice ADOSSOU — poste VALIDÉ PAR LE DG : « Responsable technico-commercial ».
+-- Il reste identifié comme technicien pour les affectations aux interventions et le
+-- rattachement aux charges par sa présence dans ce référentiel personnel. Son rôle
+-- technique CRM (admin_acces) demeure « commercial » et n'est pas touché ici.
+UPDATE public.personnel
+  SET poste = 'Responsable technico-commercial'
+  WHERE lower(nom) = 'adossou' AND lower(coalesce(prenom, '')) = 'fabrice';
 
 -- Vérification post-exécution (lecture) :
 --   SELECT nom, prenom, poste, statut FROM public.personnel ORDER BY nom;

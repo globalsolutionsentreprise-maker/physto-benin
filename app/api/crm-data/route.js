@@ -14,7 +14,7 @@ const CRM_READ_ACTIONS = new Set([
   "get_leads", "get_leads_traites", "get_clients", "get_encaissement_desync", "get_journal",
   "get_sites", "get_client_statut", "proposer_backfill_statuts",
   "get_cycle_vie_pilotage", "get_suggestions_statut_data",
-  "get_client_interactions", "get_performance_commerciale",
+  "get_client_interactions", "get_performance_commerciale", "get_interventions_finance",
 ])
 
 function mapStatut(statut) {
@@ -575,7 +575,26 @@ export async function POST(req) {
       const { data: pr } = await supabase.from("parametres").select("valeur").eq("cle", "cycle_vie_inactif_mois").maybeSingle()
       if (pr && pr.valeur) { const n = Number(pr.valeur); if (Number.isFinite(n) && n > 0) seuilInactifMois = n }
     } catch (e) {}
-    return Response.json({ clients: clientsRows || [], devis: devisRows || [], interventions: intervRows || [], seuilInactifMois })
+    // Confidentialité finances : cette action est accessible en lecture pilotage. On
+    // n'expose JAMAIS le montant payé ; la logique de suggestion n'a besoin que du
+    // booléen « un paiement a eu lieu » (+ sa date). Le montant reste finances only.
+    const intervSafe = (intervRows || []).map(r => ({
+      devis_id: r.devis_id, statut: r.statut, date_intervention: r.date_intervention,
+      a_paye: (Number(r.montant_paye) || 0) > 0, date_paiement: r.date_paiement,
+    }))
+    return Response.json({ clients: clientsRows || [], devis: devisRows || [], interventions: intervSafe, seuilInactifMois })
+  }
+
+  // Montants FINANCIERS des interventions (prestataire / dû / payé). Réservé au
+  // périmètre finances (ACTION_CAPACITE -> read:finances) : admin, lecture, et
+  // commercial disposant explicitement de read:finances. Un commercial read:interventions
+  // seul reçoit 403. La RLS colonne (20261219120000) bloque en plus l'accès direct ;
+  // ici le service_role lit légitimement, derrière la garde serveur autoriseAction.
+  if (action === "get_interventions_finance") {
+    const { data: rows } = await supabase
+      .from("interventions")
+      .select("id, devis_id, montant_prestataire, montant_du, montant_paye, date_facture, date_paiement")
+    return Response.json({ interventions: rows || [] })
   }
 
   // Phase 3 Inc.5 : journal d'interactions & relances CLIENT (distinct des relances

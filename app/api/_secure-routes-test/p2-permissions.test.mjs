@@ -118,6 +118,17 @@ test("crm-data : commercial read:clients + lecture d'un AUTRE module (pilotage) 
   const r = await CRM(req({ action: "get_performance_commerciale" }));
   assert.equal(r.status, 403);
 });
+test("crm-data : commercial sans finances -> get_interventions_finance 403 (montants protégés)", async () => {
+  __config({ role: "commercial", permissions: { "read:interventions": true }, db: {} }); __reset();
+  const r = await CRM(req({ action: "get_interventions_finance" }));
+  assert.equal(r.status, 403);
+});
+test("crm-data : commercial AVEC read:finances -> get_interventions_finance PAS 403", async () => {
+  __config({ role: "commercial", permissions: { "read:finances": true }, db: {} }); __reset();
+  const r = await CRM(req({ action: "get_interventions_finance" }));
+  assert.notEqual(r.status, 403);
+  assert.notEqual(r.status, 401);
+});
 test("crm-data : commercial read:clients + ÉCRITURE -> 403 (lecture seule)", async () => {
   __config(COMMERCIAL_CLIENTS); __reset();
   const r = await CRM(req({ action: "set_client_statut", client_id: "c1", statut: "actif" }));

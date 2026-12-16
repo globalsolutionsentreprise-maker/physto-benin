@@ -66,7 +66,7 @@ create table public.client_statut_historique (id uuid primary key default gen_ra
 create table public.documents (id uuid primary key default gen_random_uuid(), client_id uuid, statut text);
 create table public.devis (id uuid primary key default gen_random_uuid(), client_id uuid, montant numeric);
 create table public.contrats (id uuid primary key default gen_random_uuid(), devis_id uuid);
-create table public.interventions (id uuid primary key default gen_random_uuid(), devis_id uuid);
+create table public.interventions (id uuid primary key default gen_random_uuid(), devis_id uuid, statut text, montant_prestataire integer default 0, montant_du integer, montant_paye integer default 0);
 create table public.personnel (id uuid primary key default gen_random_uuid(), nom text);
 create table public.rapports_visite (id uuid primary key default gen_random_uuid());
 create table public.rapports_intervention (id uuid primary key default gen_random_uuid());
@@ -105,6 +105,12 @@ create policy "depenses_globales_read" on public.depenses_globales for select us
 -- stock : inchangé (is_active_admin) — résiduel documenté
 create policy "stock_produits_read" on public.stock_produits for select using (public.is_active_admin());
 
+-- Confidentialité des montants d'intervention (migration 20261219120000) : révoquer le
+-- SELECT TABLE puis ré-accorder le SELECT sur les colonnes OPÉRATIONNELLES uniquement
+-- (un GRANT table rendrait un REVOKE par colonne inopérant). service_role conserve tout.
+REVOKE SELECT ON public.interventions FROM anon, authenticated;
+GRANT SELECT (id, devis_id, statut) ON public.interventions TO authenticated;
+
 -- Espace client : la lecture de SES propres données doit rester possible (non régressée)
 create policy "clients_own_select" on public.clients for select using (auth.uid() = user_id);
 
@@ -128,7 +134,7 @@ insert into public.client_statut_historique default values;
 insert into public.documents(statut) values ('publie');
 insert into public.devis(montant) values (1000),(2000);
 insert into public.contrats default values;
-insert into public.interventions default values;
+insert into public.interventions(statut, montant_prestataire, montant_du, montant_paye) values ('planifiee', 12000, 50000, 20000);
 insert into public.personnel(nom) values ('Tech A');
 insert into public.rapports_visite default values;
 insert into public.rapports_intervention default values;
