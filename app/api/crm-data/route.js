@@ -13,7 +13,7 @@ const CRM_READ_ACTIONS = new Set([
   "get_leads", "get_leads_traites", "get_clients", "get_encaissement_desync", "get_journal",
   "get_sites", "get_client_statut", "proposer_backfill_statuts",
   "get_cycle_vie_pilotage", "get_suggestions_statut_data",
-  "get_client_interactions",
+  "get_client_interactions", "get_performance_commerciale",
 ])
 
 function mapStatut(statut) {
@@ -605,6 +605,18 @@ export async function POST(req) {
     const { error } = await supabase.from("client_interactions").update(patch).eq("id", id)
     if (error) return fail(error)
     return Response.json({ ok: true })
+  }
+
+  // Phase 3 Inc.6C-1 : données pour le tableau de bord de performance commerciale
+  // COLLECTIVE (agrégation côté client via lib/performance-commerciale.mjs). LECTURE
+  // SEULE, n'écrit RIEN. Prospects (statut/created_at/devis_id) + devis (dates +
+  // montant_net pour la valeur des devis générés). Admin + lecture (pas commercial).
+  if (action === "get_performance_commerciale") {
+    const [{ data: prospects }, { data: devis }] = await Promise.all([
+      supabase.from("prospects").select("id, statut, created_at, devis_id"),
+      supabase.from("devis").select("id, created_at, montant_net"),
+    ])
+    return Response.json({ prospects: prospects || [], devis: devis || [] })
   }
 
   if (action === "delete_client") {

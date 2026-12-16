@@ -12,6 +12,7 @@ import { filtrerClients, repartitionStatuts, bornesPeriode, compterNouveauxClien
 import { calculerSuggestions } from "@/lib/suggestions-statut.mjs"
 import { fusionnerTimeline, compterClientsRelancesDues, relanceDue, LABEL_TYPE, LABEL_RELANCE } from "@/lib/interactions-client.mjs"
 import { calculerCentre, filtrerFenetre } from "@/lib/centre-actions.mjs"
+import { performanceCollective } from "@/lib/performance-commerciale.mjs"
 import { synthDepenses, isInvestissement } from "@/lib/depenses-affaire.mjs"
 import { parseEtiquettes, mergeEtiquettes } from "@/lib/etiquettes.mjs"
 import { construireHistorique } from "@/lib/historique-client.mjs"
@@ -1749,6 +1750,7 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
     if (vue === "analyse") chargerLeadsTraites()   // pour l'encart « Leads perdus »
     if (vue === "portefeuille" && !piloData && !piloLoading) chargerPilotage()
     if (vue === "portefeuille" && !sugData && !sugLoading) chargerSuggestions()
+    if (vue === "portefeuille" && !perfData) chargerPerf()
     if ((vue === "clients" || vue === "devis-client") && relancesGlob == null) chargerRelancesGlob()
     // Inc.6A : centre « À faire » — réutilise les loaders existants (aucune nouvelle API).
     if (vue === "centre" && relancesGlob == null) chargerRelancesGlob()
@@ -1791,6 +1793,8 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
   const [relancesGlob, setRelancesGlob] = React.useState(null)
   // Phase 3 Inc.6A : filtre de fenêtre du centre « À faire » (7/30/90 j).
   const [centreFiltre, setCentreFiltre] = React.useState(90)
+  // Phase 3 Inc.6C-1 : données de performance commerciale collective (lecture seule).
+  const [perfData, setPerfData] = React.useState(null)
   const [formClient, setFormClient] = React.useState({ prenom: "", nom: "", email: "", telephone: "", entreprise: "", adresse: "", bilingue: false, etiquettes_postes: "" })
   // Historique (journal Phase 2) des devis du client ouvert : chargé à l'ouverture
   // de la fiche, affiché par dossier dans renderDossier.
@@ -6046,6 +6050,55 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
   // signaux existants (relances clients, contrats, suggestions 4B). Aucune nouvelle
   // donnée, aucune écriture propre : réutilise traiterRelance / accepterSuggestion.
   function ouvrirFicheParId(cid) { var full = (clients || []).find(function(c) { return c.id === cid }); if (full) voirDevisClient(full) }
+  // Phase 3 Inc.6C-1 : performance commerciale collective (lecture seule).
+  async function chargerPerf() {
+    try {
+      var res = await fetch("/api/crm-data", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: "get_performance_commerciale" }) })
+      var d = await res.json()
+      setPerfData(res.ok ? { prospects: d.prospects || [], devis: d.devis || [] } : { prospects: [], devis: [] })
+    } catch (e) { setPerfData({ prospects: [], devis: [] }) }
+  }
+  function renderPerfCommerciale() {
+    var e = React.createElement
+    if (!perfData) return e("div", { style: { padding: "12px", color: "#888", fontSize: "13px" } }, "Chargement de l'activité commerciale…")
+    var periodeValide = piloPeriode !== "perso" || (piloDebut && piloFin)
+    var bornes = bornesPeriode(piloPeriode, undefined, piloDebut, piloFin)
+    var perf = performanceCollective(perfData, periodeValide ? bornes : null)
+    var LABEL_PERIODE = { mois: "Ce mois-ci", trimestre: "Ce trimestre", annee: "Cette année", perso: "Période" }
+    var fmtF = function(n) { return Number(n || 0).toLocaleString("fr-FR") + " F" }
+    var STP = { a_contacter: ["À contacter", "#9db69d"], contacte: ["Contacté", "#5ea0e0"], qualification: ["Qualification", "#6bb0b0"], relance: ["Relancé", "#e0b32a"], rdv: ["RDV", "#c07be0"], devis_transmis: ["Devis transmis", "#d9a441"], negociation: ["Négociation", "#cf8a5a"], gagne: ["Gagné", "#33c06a"], perdu: ["Perdu", "#e0685e"] }
+    var card = function(label, value, sub, accent) {
+      return e("div", { key: label, style: { backgroundColor: "#fff", border: "1px solid #f0f0f0", borderLeft: "3px solid " + accent, borderRadius: "10px", padding: "16px 18px", minHeight: "86px" } },
+        e("div", { style: { fontSize: "11px", fontWeight: "700", letterSpacing: "0.06em", textTransform: "uppercase", color: "#b0aca3", marginBottom: "8px" } }, label),
+        e("div", { style: { fontSize: "24px", fontWeight: "800", color: "#0a2e1a", lineHeight: 1.1 } }, value == null ? "—" : value),
+        sub ? e("div", { style: { fontSize: "12px", color: "#888", marginTop: "6px" } }, sub) : null)
+    }
+    var rep = perf.repartition
+    var maxRep = Math.max.apply(null, Object.keys(STP).map(function(k) { return rep[k] || 0 }).concat([1]))
+    return e("div", { style: { marginTop: "18px" } },
+      e("div", { style: { fontSize: "11px", fontWeight: "700", color: "#888", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "10px" } }, "📣 Activité commerciale (prospects) · " + (LABEL_PERIODE[piloPeriode] || "Période")),
+      perfData.prospects.length < 10 ? e("div", { style: { fontSize: "12px", color: "#8a6d3b", background: "#fcf8ee", border: "1px solid #f0e3c0", borderRadius: "8px", padding: "9px 12px", marginBottom: "12px" } }, "ℹ️ Volume de conversions encore faible : lire ces indicateurs avec prudence. La performance par commercial n'est pas affichée faute d'affectations renseignées.") : null,
+      e("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "10px", marginBottom: "14px" } },
+        card("Nouveaux prospects", periodeValide ? perf.nouveauxProspects : "—", LABEL_PERIODE[piloPeriode], "#0C447C"),
+        card("Conversions", periodeValide ? perf.conversions : "—", LABEL_PERIODE[piloPeriode] + " · prospects gagnés (date du devis)", "#166534"),
+        card("Devis générés", periodeValide ? perf.devisGeneres.nombre : "—", LABEL_PERIODE[piloPeriode], "#7c3aed"),
+        card("Valeur des devis générés", periodeValide ? fmtF(perf.devisGeneres.valeur) : "—", "net · ≠ facturé ≠ encaissé", "#b45309"),
+        card("Taux clôturé", perf.tauxCloture.taux == null ? "—" : (perf.tauxCloture.taux + " %"), perf.tauxCloture.gagne + " gagné(s) / " + perf.tauxCloture.perdu + " perdu(s) · portefeuille clôturé actuel", "#1a6b38")
+      ),
+      e("div", { style: { backgroundColor: "#fff", border: "1px solid #e8e6e0", borderRadius: "10px", padding: "16px 18px" } },
+        e("div", { style: { fontSize: "11px", fontWeight: "700", color: "#888", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "12px" } }, "Répartition actuelle des prospects (" + rep.total + ")"),
+        Object.keys(STP).map(function(k) {
+          var n = rep[k] || 0; var pct = rep.total ? Math.round(n / rep.total * 100) : 0
+          return e("div", { key: k, style: { display: "flex", alignItems: "center", gap: "10px", marginBottom: "7px" } },
+            e("span", { style: { fontSize: "12px", fontWeight: "700", color: "#444", width: "110px", flexShrink: 0 } }, STP[k][0]),
+            e("div", { style: { flex: 1, background: "#f3f2ee", borderRadius: "6px", height: "15px", overflow: "hidden" } },
+              e("div", { style: { width: (n / maxRep * 100) + "%", height: "100%", background: STP[k][1], opacity: 0.8 } })),
+            e("span", { style: { fontSize: "12px", fontWeight: "700", color: "#0a2e1a", width: "64px", textAlign: "right", flexShrink: 0 } }, n + " · " + pct + "%"))
+        }),
+        e("div", { style: { fontSize: "11px", color: "#aaa", marginTop: "8px" } }, "Snapshot actuel. L'évolution passée du pipeline n'est pas reconstituable (statuts non historisés).")
+      )
+    )
+  }
   function renderVueCentre() {
     var e = React.createElement
     var CLASSE = {
@@ -6188,7 +6241,8 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite }) {
           )
         }),
         e("div", { style: { fontSize: "11px", color: "#aaa", marginTop: "6px" } }, "« À qualifier » = statut non renseigné (NULL) ; ce n'est pas un statut métier.")
-      )
+      ),
+      renderPerfCommerciale()
     )
   }
 
