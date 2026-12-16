@@ -23,6 +23,7 @@ esb ../newsletter-subscribe/route.js   newsletter.mjs
 esb ../weekly-prospects/route.js       weekly.mjs
 esb ../admin-documents/route.js        admin-documents.mjs
 esb ../client-documents/route.js       client-documents.mjs
+esb ../depenses/route.js               depenses.mjs
 
 node --import tsx --test \
   routes.test.mjs \
@@ -32,4 +33,5 @@ node --import tsx --test \
   public-forms.test.mjs \
   crm-rpc.test.mjs \
   documents.test.mjs \
-  client-documents.test.mjs
+  client-documents.test.mjs \
+  depenses.test.mjs

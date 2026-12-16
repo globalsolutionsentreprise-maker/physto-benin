@@ -23,8 +23,9 @@ psql "$DB" -v ON_ERROR_STOP=1 -q -f "$SP/setup.sql" || { echo "setup FAIL"; exit
 FAILS=0
 rows()      { psql "$DB" -tAXq -c "set role authenticated; select set_config('request.jwt.claims','{\"email\":\"$1\"}',false); select count(*) from public.$2;" 2>/dev/null | tail -1; }
 rows_role() { psql "$DB" -tAXq -c "set role $1; select set_config('request.jwt.claims','${3:-{}}',false); select count(*) from public.$2;" 2>/dev/null | tail -1; }
-wr()        { psql "$DB" -v ON_ERROR_STOP=1 -tAXq -c "set role authenticated; select set_config('request.jwt.claims','{\"email\":\"$1\"}',false); $2;" >/dev/null 2>&1 && echo OK || echo DENIED; }
-upd()       { psql "$DB" -tAXq -c "set role authenticated; select set_config('request.jwt.claims','{\"email\":\"$1\"}',false); with x as ($2 returning 1) select count(*) from x;" 2>/dev/null | tail -1; }
+# Écritures : transactionnelles (begin/rollback) pour que chaque test reste indépendant.
+wr()        { psql "$DB" -v ON_ERROR_STOP=1 -tAXq -c "begin; set role authenticated; select set_config('request.jwt.claims','{\"email\":\"$1\"}',false); $2; rollback;" >/dev/null 2>&1 && echo OK || echo DENIED; }
+upd()       { psql "$DB" -tAXq -c "begin; set role authenticated; select set_config('request.jwt.claims','{\"email\":\"$1\"}',false); with x as ($2 returning 1) select count(*) from x; rollback;" 2>/dev/null | tail -1; }
 # SELECT d'une colonne précise : OK si le privilège colonne l'autorise, DENIED sinon.
 selcol()    { psql "$DB" -v ON_ERROR_STOP=1 -tAXq -c "set role $1; select set_config('request.jwt.claims','{\"email\":\"$2\"}',false); select $3 from public.interventions limit 1;" >/dev/null 2>&1 && echo OK || echo DENIED; }
 assert()    { if [ "$2" = "$3" ]; then echo "PASS  $1 => $3"; else echo "FAIL  $1 attendu=$2 obtenu=$3"; FAILS=$((FAILS+1)); fi; }
@@ -76,6 +77,20 @@ psql "$DB" -q -c "update public.admin_acces set permissions = permissions || '{\
 assert "octroi read:finances => fabrice lit depenses"        1 "$(rows fabrice@x depenses_globales)"
 psql "$DB" -q -c "update public.admin_acces set permissions = permissions - 'read:clients' where email='fabrice@x'" >/dev/null
 assert "retrait read:clients => fabrice NE lit plus clients" 0 "$(rows fabrice@x clients)"
+
+echo "── Circuit de soumission des dépenses (workflow DG) ──"
+assert "soumetteur voit SES soumissions (3)"           3 "$(rows soum@x depenses_soumissions)"
+assert "admin voit toutes les soumissions (4)"         4 "$(rows admin@x depenses_soumissions)"
+assert "commercial sans create:depenses NE peut PAS soumettre" DENIED "$(wr bare@x "insert into public.depenses_soumissions(statut,soumis_par,montant) values ('soumise','bare@x',100)")"
+assert "soumetteur crée SA soumission"                OK "$(wr soum@x "insert into public.depenses_soumissions(statut,soumis_par,montant) values ('soumise','soum@x',100)")"
+assert "soumetteur NE peut PAS soumettre au nom d'autrui" DENIED "$(wr soum@x "insert into public.depenses_soumissions(statut,soumis_par,montant) values ('soumise','autre@x',100)")"
+assert "soumetteur re-soumet une dépense à corriger"   1 "$(upd soum@x "update public.depenses_soumissions set statut='soumise' where soumis_par='soum@x' and statut='a_corriger'")"
+assert "soumetteur NE peut PAS s'auto-valider"    DENIED "$(wr soum@x "update public.depenses_soumissions set statut='validee' where soumis_par='soum@x' and statut='a_corriger'")"
+assert "soumetteur NE touche PAS une dépense en attente" 0 "$(upd soum@x "update public.depenses_soumissions set montant=1 where soumis_par='soum@x' and statut='soumise'")"
+assert "soumetteur NE modifie PAS une dépense validée"   0 "$(upd soum@x "update public.depenses_soumissions set montant=1 where soumis_par='soum@x' and statut='validee'")"
+assert "soumetteur NE supprime PAS (0 ligne)"            0 "$(upd soum@x "delete from public.depenses_soumissions where soumis_par='soum@x' and statut='a_corriger'")"
+assert "DG valide une dépense en attente"                1 "$(upd admin@x "update public.depenses_soumissions set statut='validee' where statut='soumise' and soumis_par='soum@x'")"
+assert "DG peut supprimer"                               1 "$(upd admin@x "delete from public.depenses_soumissions where soumis_par='autre@x'")"
 
 echo "────────────────────────────"
 if [ "$FAILS" -eq 0 ]; then echo "RLS DIRECT TESTS: TOUS PASSÉS"; else echo "RLS DIRECT TESTS: $FAILS ÉCHEC(S)"; fi

@@ -143,3 +143,40 @@ insert into public.certificats default values;
 insert into public.depenses_devis(montant) values (500);
 insert into public.depenses_globales(montant) values (999);
 insert into public.stock_produits(nom) values ('Produit X');
+
+-- ─── Circuit de soumission des dépenses (migration 20261220120000) ───
+create or replace function public.peut_soumettre() returns boolean
+  language sql stable security definer set search_path to '' as $$
+  select exists (select 1 from public.admin_acces a where a.email=(auth.jwt()->>'email') and a.actif
+    and (a.role='admin' or coalesce((a.permissions->>'create:depenses')::boolean,false)));
+$$;
+alter function public.peut_soumettre() owner to postgres;
+
+create table public.depenses_soumissions (
+  id uuid primary key default gen_random_uuid(),
+  statut text not null default 'brouillon' check (statut in ('brouillon','soumise','a_corriger','validee','rejetee')),
+  soumis_par text not null, montant integer default 0
+);
+alter table public.depenses_soumissions enable row level security;
+grant select, insert, update, delete on public.depenses_soumissions to authenticated, service_role;
+create policy "ds_service_all" on public.depenses_soumissions to service_role using (true) with check (true);
+create policy "ds_select" on public.depenses_soumissions for select to authenticated
+  using ( public.is_admin() or soumis_par = (auth.jwt()->>'email') );
+create policy "ds_insert" on public.depenses_soumissions for insert to authenticated
+  with check ( public.is_admin() or (soumis_par=(auth.jwt()->>'email') and statut in ('brouillon','soumise') and public.peut_soumettre()) );
+create policy "ds_update_owner" on public.depenses_soumissions for update to authenticated
+  using ( soumis_par=(auth.jwt()->>'email') and statut in ('brouillon','a_corriger') and public.peut_soumettre() )
+  with check ( soumis_par=(auth.jwt()->>'email') and statut in ('brouillon','soumise') );
+create policy "ds_update_admin" on public.depenses_soumissions for update to authenticated
+  using ( public.is_admin() ) with check ( public.is_admin() );
+create policy "ds_delete_admin" on public.depenses_soumissions for delete to authenticated
+  using ( public.is_admin() );
+
+-- compte soumetteur (commercial avec create:depenses) + données de test
+insert into public.admin_acces(email,nom,role,actif,permissions) values
+  ('soum@x','Soumetteur','commercial',true,'{"create:depenses":true,"update:depenses":true,"read:depenses":true}');
+insert into public.depenses_soumissions(statut,soumis_par,montant) values
+  ('soumise','soum@x',5000),      -- en attente (du soumetteur)
+  ('a_corriger','soum@x',3000),   -- renvoyée pour correction
+  ('validee','soum@x',7000),      -- déjà validée (figée)
+  ('soumise','autre@x',9000);     -- d'un AUTRE soumetteur

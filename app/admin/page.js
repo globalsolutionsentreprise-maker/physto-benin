@@ -16,6 +16,7 @@ import { calculerCentre, filtrerFenetre } from "@/lib/centre-actions.mjs"
 import { performanceCollective } from "@/lib/performance-commerciale.mjs"
 import { synthDepenses, isInvestissement } from "@/lib/depenses-affaire.mjs"
 import { coutsParTechnicien } from "@/lib/couts-techniciens.mjs"
+import { CATEGORIES_SOUMISSION, LABELS_STATUT, editableParSoumetteur } from "@/lib/workflow-depenses.mjs"
 import { parseEtiquettes, mergeEtiquettes } from "@/lib/etiquettes.mjs"
 import { construireHistorique } from "@/lib/historique-client.mjs"
 import DocumentsClient from "./DocumentsClient"
@@ -1751,6 +1752,58 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite, vuesAutorise
     return { "Content-Type": "application/json", "Authorization": "Bearer " + (session?.access_token || "") }
   }
   const [vue, setVue] = React.useState(_vueDepart)
+  // ── Circuit de soumission des dépenses (workflow DG) ──
+  const [mesDepenses, setMesDepenses] = React.useState(null)
+  const [depValider, setDepValider] = React.useState(null)
+  const [depValiderCount, setDepValiderCount] = React.useState(0)
+  const DEP_SOUM_VIDE = { categorie_soumission: "intervention", categorie: "transport", libelle: "", montant: "", date: new Date().toISOString().slice(0, 10), personnel_id: "", devis_id: "", fournisseur: "", justificatif_path: "" }
+  const [soumForm, setSoumForm] = React.useState(null)       // null = fermé ; objet = formulaire ouvert
+  const [soumBusy, setSoumBusy] = React.useState(false)
+  const [soumMsg, setSoumMsg] = React.useState("")
+  async function chargerMesDepenses() {
+    try { var r = await fetch("/api/depenses?action=get_mes_depenses", { headers: await authHeaders() }); var d = await r.json(); if (r.ok) setMesDepenses(d.depenses || []) } catch (e) {}
+  }
+  async function chargerAValider() {
+    try { var r = await fetch("/api/depenses?action=get_depenses_a_valider", { headers: await authHeaders() }); var d = await r.json(); if (r.ok) setDepValider(d.depenses || []) } catch (e) {}
+  }
+  async function chargerCountAValider() {
+    try { var r = await fetch("/api/depenses?action=count_a_valider", { headers: await authHeaders() }); var d = await r.json(); if (r.ok) setDepValiderCount(d.count || 0) } catch (e) {}
+  }
+  React.useEffect(function() {
+    if (vue === "mes-depenses" && mesDepenses == null) chargerMesDepenses()
+    if (vue === "depenses-validation") chargerAValider()
+  }, [vue])
+  React.useEffect(function() { if (canWrite !== false) chargerCountAValider() }, [])
+  async function soumettreDepense(brouillon) {
+    if (!soumForm) return
+    var montant = parseFloat(soumForm.montant) || 0
+    if (!brouillon && montant <= 0) { setSoumMsg("Montant requis pour soumettre."); return }
+    setSoumBusy(true); setSoumMsg("")
+    try {
+      var payload = Object.assign({}, soumForm, { montant: montant, statut: brouillon ? "brouillon" : "soumise" })
+      var action = soumForm.id ? "update_ma_depense" : "submit_depense"
+      var r = await fetch("/api/depenses", { method: "POST", headers: await authHeaders(), body: JSON.stringify(Object.assign({ action: action }, payload)) })
+      var d = await r.json()
+      if (!r.ok) { setSoumMsg(d.error || "Erreur."); setSoumBusy(false); return }
+      setSoumForm(null); await chargerMesDepenses()
+      setSoumMsg(brouillon ? "Brouillon enregistré." : "Dépense soumise au DG.")
+    } catch (e) { setSoumMsg("Erreur réseau.") }
+    setSoumBusy(false)
+  }
+  async function deciderDepense(id, decision) {
+    var motif = ""
+    if (decision === "rejeter" || decision === "corriger") { motif = window.prompt(decision === "rejeter" ? "Motif du rejet :" : "Que doit corriger le soumetteur ?") || ""; if (!motif.trim()) return }
+    try {
+      var r = await fetch("/api/depenses", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: "decider_depense", id: id, decision: decision, motif: motif }) })
+      var d = await r.json()
+      if (!r.ok) { setMsg(d.error || "Erreur décision."); return }
+      await chargerAValider(); await chargerCountAValider()
+      setMsg(decision === "valider" ? "Dépense validée et comptabilisée." : decision === "rejeter" ? "Dépense rejetée." : "Correction demandée.")
+    } catch (e) { setMsg("Erreur réseau.") }
+  }
+  async function voirJustificatif(id) {
+    try { var r = await fetch("/api/depenses", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: "justificatif_url", id: id }) }); var d = await r.json(); if (r.ok && d.url) window.open(d.url, "_blank"); else setMsg(d.error || "Aucun justificatif.") } catch (e) {}
+  }
   // Segment actif du CRM : « tous » (défaut, vue globale), « particulier » ou
   // « entreprise ». Filtre toutes les vues (clients, finances, analyse, pipeline…).
   const [segmentCRM, setSegmentCRM] = React.useState("tous")
@@ -5907,10 +5960,117 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite, vuesAutorise
     )
   }
 
+  function badgeStatut(st) {
+    var c = { brouillon: ["#f1efe8", "#555"], soumise: ["#fff0c4", "#8a6d1b"], a_corriger: ["#fde9d6", "#9a4a06"], validee: ["#e1f5ee", "#04342c"], rejetee: ["#fbeaf0", "#991b1b"] }[st] || ["#eee", "#555"]
+    return React.createElement("span", { style: { fontSize: "10px", fontWeight: "700", background: c[0], color: c[1], borderRadius: "20px", padding: "2px 10px" } }, LABELS_STATUT[st] || st)
+  }
+  function nomTech(id) { var m = personnelAdmin.find(function(p) { return p.id === id }); return m ? m.nom : "" }
+  function renderMesDepenses() {
+    var e = React.createElement
+    var inpS = { width: "100%", padding: "9px 11px", border: "1px solid #d8d5cc", borderRadius: "6px", fontSize: "13px", fontFamily: "inherit", boxSizing: "border-box" }
+    var lblS = { display: "block", fontSize: "11px", fontWeight: "600", color: "#666", marginBottom: "5px" }
+    var setF = function(k, v) { setSoumForm(function(p) { return Object.assign({}, p, (function(){ var o={}; o[k]=v; return o })()) }) }
+    var list = mesDepenses || []
+    return e("div", null,
+      e("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" } },
+        e("h3", { style: { margin: 0, fontSize: "18px", fontWeight: "700", color: "#111" } }, "🧾 Mes dépenses"),
+        e("button", { onClick: function() { setSoumMsg(""); setSoumForm(soumForm ? null : Object.assign({}, DEP_SOUM_VIDE)) }, style: { background: "#0a2e1a", color: "#d4a920", border: "none", borderRadius: "6px", padding: "9px 16px", fontSize: "13px", fontWeight: "700", cursor: "pointer", fontFamily: "inherit" } }, soumForm ? "Fermer" : "+ Nouvelle dépense")
+      ),
+      e("p", { style: { fontSize: "12px", color: "#888", margin: "0 0 18px" } }, "Saisis une dépense et soumets-la au DG. Elle n'est comptabilisée qu'après validation."),
+      soumForm ? e("div", { style: { background: "#fafaf8", border: "2px solid #0a2e1a", borderRadius: "10px", padding: "18px", marginBottom: "20px" } },
+        e("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "12px" } },
+          e("div", null, e("label", { style: lblS }, "Catégorie de dépense"),
+            e("select", { value: soumForm.categorie_soumission, onChange: function(ev){ setF("categorie_soumission", ev.target.value) }, style: inpS }, CATEGORIES_SOUMISSION.map(function(c){ return e("option", { key: c.cle, value: c.cle }, c.label) }))),
+          e("div", null, e("label", { style: lblS }, "Nature (comptable)"),
+            e("select", { value: soumForm.categorie, onChange: function(ev){ setF("categorie", ev.target.value) }, style: inpS }, DEP_CATS.map(function(c){ return e("option", { key: c.key, value: c.key }, c.label) })))
+        ),
+        e("div", { style: { marginBottom: "12px" } }, e("label", { style: lblS }, "Libellé"),
+          e("input", { type: "text", value: soumForm.libelle, placeholder: "Ex: Carburant Cotonou, Perméthrine 5L, prime terrain…", onChange: function(ev){ setF("libelle", ev.target.value) }, style: inpS })),
+        e("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "12px" } },
+          e("div", null, e("label", { style: lblS }, "Montant (FCFA)"), e("input", { type: "number", min: "0", value: soumForm.montant, onChange: function(ev){ setF("montant", ev.target.value) }, style: inpS })),
+          e("div", null, e("label", { style: lblS }, "Date"), e("input", { type: "date", value: soumForm.date, onChange: function(ev){ setF("date", ev.target.value) }, style: inpS }))
+        ),
+        e("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "12px" } },
+          e("div", null, e("label", { style: lblS }, "Technicien concerné (optionnel)"),
+            e("select", { value: soumForm.personnel_id, onChange: function(ev){ setF("personnel_id", ev.target.value) }, style: inpS }, e("option", { value: "" }, "· Aucun ·"), personnelAdmin.map(function(m){ return e("option", { key: m.id, value: m.id }, m.nom) }))),
+          e("div", null, e("label", { style: lblS }, "Fournisseur (optionnel)"), e("input", { type: "text", value: soumForm.fournisseur, onChange: function(ev){ setF("fournisseur", ev.target.value) }, style: inpS }))
+        ),
+        e("div", { style: { marginBottom: "14px" } }, e("label", { style: lblS }, "Affaire liée (optionnel)"),
+          e("select", { value: soumForm.devis_id, onChange: function(ev){ setF("devis_id", ev.target.value) }, style: inpS }, e("option", { value: "" }, "· Dépense générale ·"), (clients || []).map(function(c){ return e("option", { key: c.id, value: c.id }, c.nom || c.entreprise || "Client") }))),
+        e("div", { style: { marginBottom: "12px" } }, e("label", { style: lblS }, "Justificatif (optionnel · image ou PDF)"),
+          e("input", { type: "file", accept: "image/*,application/pdf", onChange: async function(ev){ var f = ev.target.files && ev.target.files[0]; if (!f) return; var buf = await f.arrayBuffer(); var b64 = btoa(String.fromCharCode.apply(null, new Uint8Array(buf))); var r = await fetch("/api/depenses", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ action: "upload_justificatif", filename: f.name, contentType: f.type, base64: b64 }) }); var d = await r.json(); if (r.ok) { setF("justificatif_path", d.path); setSoumMsg("Justificatif joint.") } else setSoumMsg(d.error || "Upload refusé.") }, style: { fontSize: "12px" } }),
+          soumForm.justificatif_path ? e("span", { style: { fontSize: "11px", color: "#1a6b38", marginLeft: "8px" } }, "✓ joint") : null),
+        soumMsg ? e("div", { style: { fontSize: "12px", color: /refus|erreur|requis/i.test(soumMsg) ? "#991b1b" : "#166534", marginBottom: "10px" } }, soumMsg) : null,
+        e("div", { style: { display: "flex", gap: "10px", justifyContent: "flex-end" } },
+          e("button", { onClick: function(){ setSoumForm(null) }, style: { padding: "9px 16px", border: "1px solid #e0ddd6", background: "none", borderRadius: "6px", fontSize: "13px", cursor: "pointer", fontFamily: "inherit", color: "#555" } }, "Annuler"),
+          e("button", { onClick: function(){ soumettreDepense(true) }, disabled: soumBusy, style: { padding: "9px 16px", border: "1px solid #0a2e1a", background: "#fff", color: "#0a2e1a", borderRadius: "6px", fontSize: "13px", fontWeight: "700", cursor: "pointer", fontFamily: "inherit" } }, "Enregistrer brouillon"),
+          e("button", { onClick: function(){ soumettreDepense(false) }, disabled: soumBusy, style: { padding: "9px 18px", border: "none", background: "#0a2e1a", color: "#d4a920", borderRadius: "6px", fontSize: "13px", fontWeight: "700", cursor: soumBusy ? "wait" : "pointer", fontFamily: "inherit" } }, soumBusy ? "…" : "Soumettre au DG")
+        )
+      ) : null,
+      e("div", { style: { background: "#fff", border: "1px solid #e8e6e0", borderRadius: "10px", overflow: "hidden" } },
+        mesDepenses == null ? e("div", { style: { padding: "20px", color: "#888", fontSize: "13px" } }, "Chargement…")
+        : list.length === 0 ? e("div", { style: { padding: "20px", color: "#888", fontSize: "13px" } }, "Aucune dépense soumise pour l'instant.")
+        : e("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: "13px" } },
+            e("thead", null, e("tr", null, ["Date", "Catégorie", "Libellé", "Montant", "Technicien", "Statut", "Motif DG", ""].map(function(h,i){ return e("th", { key: i, style: { textAlign: "left", padding: "9px 10px", fontSize: "11px", color: "#888", textTransform: "uppercase", borderBottom: "1px solid #eee" } }, h) }))),
+            e("tbody", null, list.map(function(x){
+              return e("tr", { key: x.id, style: { borderBottom: "1px solid #f2f0ea" } },
+                e("td", { style: { padding: "9px 10px" } }, finFmtD(x.date)),
+                e("td", { style: { padding: "9px 10px" } }, (CATEGORIES_SOUMISSION.find(function(c){return c.cle===x.categorie_soumission})||{}).label || x.categorie_soumission),
+                e("td", { style: { padding: "9px 10px" } }, x.libelle || "—"),
+                e("td", { style: { padding: "9px 10px", fontWeight: "600" } }, finFmt(x.montant) + " F"),
+                e("td", { style: { padding: "9px 10px", color: "#777" } }, nomTech(x.personnel_id) || "—"),
+                e("td", { style: { padding: "9px 10px" } }, badgeStatut(x.statut)),
+                e("td", { style: { padding: "9px 10px", color: "#9a4a06", fontSize: "12px" } }, (x.statut === "a_corriger" || x.statut === "rejetee") ? (x.motif || "—") : ""),
+                e("td", { style: { padding: "9px 10px" } }, editableParSoumetteur(x.statut) ? e("button", { onClick: function(){ setSoumMsg(""); setSoumForm({ id: x.id, categorie_soumission: x.categorie_soumission, categorie: x.categorie, libelle: x.libelle || "", montant: x.montant != null ? String(x.montant) : "", date: x.date || "", personnel_id: x.personnel_id || "", devis_id: x.devis_id || "", fournisseur: x.fournisseur || "", justificatif_path: x.justificatif_path || "" }) }, style: { fontSize: "11px", border: "1px solid #cfe0f0", color: "#1e40af", background: "none", borderRadius: "6px", padding: "4px 10px", cursor: "pointer", fontFamily: "inherit" } }, x.statut === "a_corriger" ? "Corriger" : "Modifier") : null)
+              )
+            }))
+          )
+      )
+    )
+  }
+  function renderValidationDepenses() {
+    var e = React.createElement
+    var list = depValider || []
+    var enAttente = list.filter(function(x){ return x.statut === "soumise" })
+    var decidees = list.filter(function(x){ return x.statut !== "soumise" })
+    var carte = function(x, actions) {
+      return e("div", { key: x.id, style: { background: "#fff", border: "1px solid #e8e6e0", borderRadius: "10px", padding: "14px 16px", marginBottom: "10px" } },
+        e("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px" } },
+          e("div", null,
+            e("div", { style: { fontSize: "14px", fontWeight: "700", color: "#111" } }, (x.libelle || "Dépense") + " · " + finFmt(x.montant) + " FCFA"),
+            e("div", { style: { fontSize: "12px", color: "#777", marginTop: "3px" } }, (CATEGORIES_SOUMISSION.find(function(c){return c.cle===x.categorie_soumission})||{}).label + " · " + finFmtD(x.date) + (nomTech(x.personnel_id) ? " · " + nomTech(x.personnel_id) : "") + (x.fournisseur ? " · " + x.fournisseur : "")),
+            e("div", { style: { fontSize: "11px", color: "#999", marginTop: "3px" } }, "Soumis par " + x.soumis_par + (x.decideur ? " · décidé par " + x.decideur : ""))
+          ),
+          e("div", { style: { textAlign: "right" } }, badgeStatut(x.statut), x.motif ? e("div", { style: { fontSize: "11px", color: "#9a4a06", marginTop: "4px", maxWidth: "200px" } }, x.motif) : null)
+        ),
+        e("div", { style: { display: "flex", gap: "8px", marginTop: "10px", flexWrap: "wrap" } },
+          x.justificatif_path ? e("button", { onClick: function(){ voirJustificatif(x.id) }, style: { fontSize: "11px", border: "1px solid #e0ddd6", background: "none", color: "#555", borderRadius: "6px", padding: "5px 10px", cursor: "pointer", fontFamily: "inherit" } }, "📎 Justificatif") : null,
+          actions
+        )
+      )
+    }
+    var btn = function(label, color, bg, onClick) { return e("button", { onClick: onClick, style: { fontSize: "12px", fontWeight: "700", border: "1px solid " + color, background: bg, color: color, borderRadius: "6px", padding: "6px 12px", cursor: "pointer", fontFamily: "inherit" } }, label) }
+    return e("div", null,
+      e("h3", { style: { margin: "0 0 4px", fontSize: "18px", fontWeight: "700", color: "#111" } }, "✅ Dépenses à valider"),
+      e("p", { style: { fontSize: "12px", color: "#888", margin: "0 0 18px" } }, enAttente.length + " en attente de votre validation. Seules les dépenses validées alimentent les consolidations financières."),
+      depValider == null ? e("div", { style: { color: "#888", fontSize: "13px" } }, "Chargement…")
+      : e("div", null,
+          enAttente.length === 0 ? e("div", { style: { color: "#888", fontSize: "13px", marginBottom: "18px" } }, "Aucune dépense en attente.") : enAttente.map(function(x){ return carte(x, e("span", { style: { display: "flex", gap: "8px" } },
+            btn("Valider", "#04342c", "#e1f5ee", function(){ deciderDepense(x.id, "valider") }),
+            btn("Demander correction", "#9a4a06", "#fde9d6", function(){ deciderDepense(x.id, "corriger") }),
+            btn("Rejeter", "#991b1b", "#fbeaf0", function(){ deciderDepense(x.id, "rejeter") })
+          )) }),
+          decidees.length ? e("div", { style: { marginTop: "22px" } }, e("div", { style: { fontSize: "12px", fontWeight: "700", color: "#888", textTransform: "uppercase", marginBottom: "10px" } }, "Historique des décisions"), decidees.map(function(x){ return carte(x, null) })) : null
+        )
+    )
+  }
   function renderOnglets() {
     var docsEnAttente = certsList.filter(function(c) { return !c.envoye }).length + fichesList.filter(function(f) { return !f.envoye }).length
     return React.createElement("div", { style: { display: "flex", gap: "4px", marginBottom: "24px", borderBottom: "2px solid #e8e6e0", paddingBottom: "0" } },
-      [["centre", "✅ À faire"], ["prospection", "🎯 Prospection"], ["execution", "🔧 Exécution"], ["clients", "Clients"], ["portefeuille", "📈 Portefeuille"], ["contrats", "Contrats"], ["devis", "Devis"], ["analyse", "Analyse"], ["documents", "Documents"], ["finances", "Finances"]].filter(function(t) { return vueAutorisee(t[0]) }).map(function(t) {
+      [["centre", "✅ À faire"], ["prospection", "🎯 Prospection"], ["execution", "🔧 Exécution"], ["clients", "Clients"], ["portefeuille", "📈 Portefeuille"], ["contrats", "Contrats"], ["devis", "Devis"], ["analyse", "Analyse"], ["documents", "Documents"], ["mes-depenses", "🧾 Mes dépenses"], ["depenses-validation", depValiderCount > 0 ? "✅ Dépenses à valider (" + depValiderCount + ")" : "✅ Dépenses à valider"], ["finances", "Finances"]].filter(function(t) {
+        if (t[0] === "depenses-validation") return canWrite !== false   // DG uniquement
+        return vueAutorisee(t[0])
+      }).map(function(t) {
         var active = vue === t[0] || (vue === "devis-client" && t[0] === "clients")
         var badge = t[0] === "documents" && docsEnAttente > 0
           ? React.createElement("span", { style: { marginLeft: "6px", background: "#e65c00", color: "#fff", borderRadius: "10px", padding: "1px 6px", fontSize: "10px", fontWeight: "700" } }, docsEnAttente)
@@ -8367,6 +8527,8 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite, vuesAutorise
     vue === "analyse" ? renderVueAnalyse() : null,
     vue === "contrats" ? renderVueContrats() : null,
     vue === "documents" ? renderVueDocuments() : null,
+    vue === "mes-depenses" ? renderMesDepenses() : null,
+    vue === "depenses-validation" ? renderValidationDepenses() : null,
     renderDepModal(),
     renderSiteModal()
   )
