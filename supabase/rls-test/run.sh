@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Recette RLS DIRECTE (hors mocks) : cluster Postgres jetable reproduisant la sémantique
+# Supabase (rôles anon/authenticated/service_role + auth.jwt() lisant request.jwt.claims).
+# Teste les politiques SELECT par permission (fonction peut_lire) comme le ferait une
+# requête directe PostgREST en rôle authenticated. N'ACCÈDE JAMAIS à la prod.
+#   Usage : bash supabase/rls-test/run.sh
+set -u
+SP="$(cd "$(dirname "$0")" && pwd)"
+TMP="$(mktemp -d)"; PGDATA="$TMP/pgdata"; PORT=55433
+BIN="$(dirname "$(command -v pg_ctl 2>/dev/null || echo /opt/homebrew/opt/postgresql@18/bin/pg_ctl)")"
+[ -x "$BIN/initdb" ] || { echo "Postgres introuvable (initdb). Installez postgresql@18."; exit 2; }
+
+mkdir -p "$PGDATA"
+"$BIN/initdb" -D "$PGDATA" -U postgres --auth=trust >/dev/null 2>&1
+"$BIN/pg_ctl" -D "$PGDATA" -o "-p $PORT -k $TMP -c listen_addresses=''" -l "$TMP/pg.log" -w start >/dev/null 2>&1 \
+  || { echo "pg start FAIL"; cat "$TMP/pg.log"; rm -rf "$TMP"; exit 2; }
+DB="postgresql://postgres@/postgres?host=$TMP&port=$PORT"
+cleanup() { "$BIN/pg_ctl" -D "$PGDATA" -m immediate stop >/dev/null 2>&1; rm -rf "$TMP"; }
+trap cleanup EXIT
+
+psql "$DB" -v ON_ERROR_STOP=1 -q -f "$SP/setup.sql" || { echo "setup FAIL"; exit 2; }
+
+FAILS=0
+rows()      { psql "$DB" -tAXq -c "set role authenticated; select set_config('request.jwt.claims','{\"email\":\"$1\"}',false); select count(*) from public.$2;" 2>/dev/null | tail -1; }
+rows_role() { psql "$DB" -tAXq -c "set role $1; select set_config('request.jwt.claims','${3:-{}}',false); select count(*) from public.$2;" 2>/dev/null | tail -1; }
+wr()        { psql "$DB" -v ON_ERROR_STOP=1 -tAXq -c "set role authenticated; select set_config('request.jwt.claims','{\"email\":\"$1\"}',false); $2;" >/dev/null 2>&1 && echo OK || echo DENIED; }
+upd()       { psql "$DB" -tAXq -c "set role authenticated; select set_config('request.jwt.claims','{\"email\":\"$1\"}',false); with x as ($2 returning 1) select count(*) from x;" 2>/dev/null | tail -1; }
+assert()    { if [ "$2" = "$3" ]; then echo "PASS  $1 => $3"; else echo "FAIL  $1 attendu=$2 obtenu=$3"; FAILS=$((FAILS+1)); fi; }
+
+echo "── Lecture par profil ──"
+assert "admin lit clients"                          2 "$(rows admin@x clients)"
+assert "admin lit depenses_globales"                1 "$(rows admin@x depenses_globales)"
+assert "lecture lit clients"                        2 "$(rows lecture@x clients)"
+assert "lecture lit depenses_globales"              1 "$(rows lecture@x depenses_globales)"
+assert "fabrice lit clients"                        2 "$(rows fabrice@x clients)"
+assert "fabrice lit devis"                          2 "$(rows fabrice@x devis)"
+assert "fabrice lit interventions"                  1 "$(rows fabrice@x interventions)"
+assert "fabrice lit personnel"                      1 "$(rows fabrice@x personnel)"
+assert "fabrice lit certificats"                    1 "$(rows fabrice@x certificats)"
+assert "fabrice lit rapports_visite"                1 "$(rows fabrice@x rapports_visite)"
+assert "fabrice NE lit PAS depenses_globales"       0 "$(rows fabrice@x depenses_globales)"
+assert "fabrice NE lit PAS depenses_devis"          0 "$(rows fabrice@x depenses_devis)"
+
+echo "── Déni par défaut / granularité ──"
+assert "commercial nu NE lit PAS clients"           0 "$(rows bare@x clients)"
+assert "commercial nu NE lit PAS contrats"          0 "$(rows bare@x contrats)"
+assert "finance lit depenses_globales"              1 "$(rows finance@x depenses_globales)"
+assert "finance NE lit PAS clients (perm distincte)" 0 "$(rows finance@x clients)"
+assert "commercial inactif NE lit PAS clients"      0 "$(rows inactif@x clients)"
+
+echo "── Rôles base ──"
+assert "anon NE lit PAS clients"                    0 "$(rows_role anon clients)"
+assert "service_role lit depenses (bypass)"         1 "$(rows_role service_role depenses_globales)"
+
+echo "── Écritures commerciales interdites ──"
+assert "fabrice INSERT clients refusé"  DENIED "$(wr fabrice@x "insert into public.clients(nom) values ('X')")"
+assert "fabrice UPDATE clients 0 ligne"      0 "$(upd fabrice@x "update public.clients set nom='Z'")"
+assert "fabrice DELETE clients 0 ligne"      0 "$(upd fabrice@x "delete from public.clients")"
+assert "admin INSERT clients autorisé"      OK "$(wr admin@x "insert into public.clients(nom) values ('Y')")"
+
+echo "── Résiduel stock (is_active_admin) ──"
+assert "fabrice lit stock (résiduel)"               1 "$(rows fabrice@x stock_produits)"
+assert "commercial nu lit stock (résiduel actif)"   1 "$(rows bare@x stock_produits)"
+
+echo "── Révocation / octroi immédiats ──"
+psql "$DB" -q -c "update public.admin_acces set permissions = permissions || '{\"read:finances\":true}'::jsonb where email='fabrice@x'" >/dev/null
+assert "octroi read:finances => fabrice lit depenses"        1 "$(rows fabrice@x depenses_globales)"
+psql "$DB" -q -c "update public.admin_acces set permissions = permissions - 'read:clients' where email='fabrice@x'" >/dev/null
+assert "retrait read:clients => fabrice NE lit plus clients" 0 "$(rows fabrice@x clients)"
+
+echo "────────────────────────────"
+if [ "$FAILS" -eq 0 ]; then echo "RLS DIRECT TESTS: TOUS PASSÉS"; else echo "RLS DIRECT TESTS: $FAILS ÉCHEC(S)"; fi
+exit $FAILS

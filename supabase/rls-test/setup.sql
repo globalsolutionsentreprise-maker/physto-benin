@@ -1,0 +1,139 @@
+-- Harnais RLS isolé : reproduit la sémantique Supabase (rôles + auth.jwt() lisant
+-- request.jwt.claims) pour tester les politiques SELECT par permission comme le ferait
+-- une requête directe PostgREST (rôle authenticated + claims JWT).
+
+-- Rôles Supabase
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin noinherit; end if;
+  if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin noinherit; end if;
+  -- service_role : BYPASSRLS comme en prod
+  if not exists (select 1 from pg_roles where rolname='service_role') then create role service_role nologin noinherit bypassrls; end if;
+end $$;
+
+-- Schéma auth + auth.jwt()/auth.uid() (équivalents fidèles pour le test)
+create schema if not exists auth;
+create or replace function auth.jwt() returns jsonb language sql stable as $$
+  select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb
+$$;
+create or replace function auth.uid() returns uuid language sql stable as $$
+  select nullif(current_setting('request.jwt.claims', true)::jsonb->>'sub','')::uuid
+$$;
+
+-- admin_acces (avec colonne permissions, comme après 20261216120000)
+create table public.admin_acces (
+  email text primary key, nom text, role text, actif boolean default true,
+  permissions jsonb not null default '{}'::jsonb
+);
+alter table public.admin_acces enable row level security;
+create policy "acces_read_own" on public.admin_acces for select to authenticated
+  using (email = (auth.jwt() ->> 'email'));
+create policy "acces_service_all" on public.admin_acces to service_role using (true) with check (true);
+
+-- Fonctions de sécurité : is_active_admin/is_admin (patron existant) + peut_lire (VERBATIM
+-- de la migration 20261217120000).
+create or replace function public.is_active_admin() returns boolean
+  language sql stable security definer set search_path to '' as $$
+  select exists (select 1 from public.admin_acces where email=(auth.jwt() ->> 'email') and actif=true);
+$$;
+alter function public.is_active_admin() owner to postgres;
+
+create or replace function public.is_admin() returns boolean
+  language sql stable security definer set search_path to '' as $$
+  select exists (select 1 from public.admin_acces where email=(auth.jwt() ->> 'email') and actif=true and role='admin');
+$$;
+alter function public.is_admin() owner to postgres;
+
+create or replace function public.peut_lire(module text) returns boolean
+  language sql stable security definer set search_path to '' as $$
+  select exists (
+    select 1 from public.admin_acces a
+    where a.email = (auth.jwt() ->> 'email')
+      and a.actif = true
+      and ( a.role = 'admin' or a.role = 'lecture'
+         or coalesce((a.permissions ->> ('read:' || module))::boolean, false) )
+  );
+$$;
+alter function public.peut_lire(text) owner to postgres;
+revoke all on function public.peut_lire(text) from public;
+grant all on function public.peut_lire(text) to anon, authenticated, service_role;
+
+-- Tables cibles (colonnes minimales) + RLS + politiques (SELECT=peut_lire, WRITE=is_admin).
+-- clients porte user_id pour la politique espace-client (doit rester intacte).
+create table public.clients (id uuid primary key default gen_random_uuid(), nom text, user_id uuid);
+create table public.sites (id uuid primary key default gen_random_uuid(), client_id uuid);
+create table public.client_interactions (id uuid primary key default gen_random_uuid(), client_id uuid, note text);
+create table public.client_statut_historique (id uuid primary key default gen_random_uuid(), client_id uuid);
+create table public.documents (id uuid primary key default gen_random_uuid(), client_id uuid, statut text);
+create table public.devis (id uuid primary key default gen_random_uuid(), client_id uuid, montant numeric);
+create table public.contrats (id uuid primary key default gen_random_uuid(), devis_id uuid);
+create table public.interventions (id uuid primary key default gen_random_uuid(), devis_id uuid);
+create table public.personnel (id uuid primary key default gen_random_uuid(), nom text);
+create table public.rapports_visite (id uuid primary key default gen_random_uuid());
+create table public.rapports_intervention (id uuid primary key default gen_random_uuid());
+create table public.fiches_passage (id uuid primary key default gen_random_uuid());
+create table public.certificats (id uuid primary key default gen_random_uuid());
+create table public.depenses_devis (id uuid primary key default gen_random_uuid(), montant numeric);
+create table public.depenses_globales (id uuid primary key default gen_random_uuid(), montant numeric);
+create table public.stock_produits (id uuid primary key default gen_random_uuid(), nom text);
+
+do $$ declare t text; begin
+  foreach t in array array['clients','sites','client_interactions','client_statut_historique','documents',
+    'devis','contrats','interventions','personnel','rapports_visite','rapports_intervention',
+    'fiches_passage','certificats','depenses_devis','depenses_globales','stock_produits']
+  loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('grant select, insert, update, delete on public.%I to anon, authenticated, service_role', t);
+  end loop;
+end $$;
+
+-- SELECT par permission (identique à la migration)
+create policy "clients_admin_read" on public.clients for select using (public.peut_lire('clients'));
+create policy "sites_admin_read" on public.sites for select using (public.peut_lire('clients'));
+create policy "ci_admin_read" on public.client_interactions for select using (public.peut_lire('clients'));
+create policy "csh_admin_read" on public.client_statut_historique for select using (public.peut_lire('clients'));
+create policy "documents_admin_read" on public.documents for select using (public.peut_lire('clients'));
+create policy "devis_admin_read" on public.devis for select using (public.peut_lire('devis'));
+create policy "contrats_read" on public.contrats for select using (public.peut_lire('contrats'));
+create policy "interventions_read" on public.interventions for select using (public.peut_lire('interventions'));
+create policy "personnel_read" on public.personnel for select using (public.peut_lire('interventions'));
+create policy "rapports_visite_read" on public.rapports_visite for select using (public.peut_lire('rapports'));
+create policy "rapports_intervention_read" on public.rapports_intervention for select using (public.peut_lire('rapports'));
+create policy "fiches_passage_read" on public.fiches_passage for select using (public.peut_lire('rapports'));
+create policy "certificats_read" on public.certificats for select using (public.peut_lire('rapports'));
+create policy "depenses_devis_read" on public.depenses_devis for select using (public.peut_lire('finances'));
+create policy "depenses_globales_read" on public.depenses_globales for select using (public.peut_lire('finances'));
+-- stock : inchangé (is_active_admin) — résiduel documenté
+create policy "stock_produits_read" on public.stock_produits for select using (public.is_active_admin());
+
+-- Espace client : la lecture de SES propres données doit rester possible (non régressée)
+create policy "clients_own_select" on public.clients for select using (auth.uid() = user_id);
+
+-- Écriture : is_admin() uniquement (pour prouver le refus d'écriture commerciale)
+create policy "clients_admin_write" on public.clients for all using (public.is_admin()) with check (public.is_admin());
+
+-- ─── Données de test ───
+insert into public.admin_acces(email, nom, role, actif, permissions) values
+  ('admin@x',   'Admin',   'admin',      true, '{}'),
+  ('lecture@x', 'Lecture', 'lecture',    true, '{}'),
+  ('fabrice@x', 'Fabrice', 'commercial', true, '{"read:prospection":true,"read:clients":true,"read:devis":true,"read:contrats":true,"read:interventions":true,"read:rapports":true,"read:pilotage":true}'),
+  ('bare@x',    'Bare',    'commercial', true, '{}'),
+  ('aude@x',    'Aude',    'commercial', true, '{}'),
+  ('finance@x', 'Fin',     'commercial', true, '{"read:finances":true}'),
+  ('inactif@x', 'Off',     'commercial', false, '{"read:clients":true}');
+
+insert into public.clients(nom) values ('C1'),('C2');
+insert into public.sites(client_id) select id from public.clients limit 1;
+insert into public.client_interactions(note) values ('n1');
+insert into public.client_statut_historique default values;
+insert into public.documents(statut) values ('publie');
+insert into public.devis(montant) values (1000),(2000);
+insert into public.contrats default values;
+insert into public.interventions default values;
+insert into public.personnel(nom) values ('Tech A');
+insert into public.rapports_visite default values;
+insert into public.rapports_intervention default values;
+insert into public.fiches_passage default values;
+insert into public.certificats default values;
+insert into public.depenses_devis(montant) values (500);
+insert into public.depenses_globales(montant) values (999);
+insert into public.stock_produits(nom) values ('Produit X');

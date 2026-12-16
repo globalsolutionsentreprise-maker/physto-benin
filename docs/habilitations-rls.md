@@ -72,56 +72,91 @@ Rien à durcir côté écriture : `is_admin()` bloque au niveau base toute écri
 d'un non-admin, sur toutes les tables métier. Vérifié par la suite
 `secure-routes` et par les politiques `*_write`/`*_admin_write`.
 
-## 5. Architecture cible pour restreindre les lectures par module et par utilisateur
+## 5. Solution implémentée — migration PRÉPARÉE (non appliquée)
 
-Évolution **non appliquée** (hors périmètre de cette mission ; à cadrer et
-valider séparément). Deux briques :
+Le durcissement est **codé** dans la migration
+`supabase/migrations/20261217120000_rls_lecture_par_permission.sql` (ordonnée
+**après** `20261216120000`, qui ajoute `admin_acces.permissions`). **Non
+appliquée en production.**
 
-1. **Fonction SQL de capacité**, lisant les mêmes capacités que le code :
+1. **Fonction SQL `public.peut_lire(module text)`** — même patron de sécurité
+   que `is_active_admin()` :
+   - `SECURITY DEFINER`, `OWNER postgres`, `SET search_path TO ''` (tout
+     schéma-qualifié : pas de détournement de search_path) ;
+   - `REVOKE ALL FROM PUBLIC` puis `GRANT` à `anon`, `authenticated`,
+     `service_role` (identique aux fonctions existantes) ;
+   - identité via `auth.jwt() ->> 'email'` ; aucun SQL dynamique (`module` est
+     une **donnée** servant de clé jsonb, pas de concaténation SQL → pas
+     d'injection) ;
+   - **pas de récursion** : ne lit que `public.admin_acces`, dont les politiques
+     ne référencent pas `peut_lire` (et `OWNER postgres` contourne la RLS de
+     `admin_acces`, non forcée). Vérifié : `prosecdef=t`, `proconfig=search_path=""`,
+     `owner=postgres`, EXECUTE hors PUBLIC.
 
    ```sql
-   create or replace function public.peut_lire(module text)
-   returns boolean language sql stable as $$
+   create or replace function public.peut_lire(module text) returns boolean
+     language sql stable security definer set search_path to '' as $$
      select exists (
        select 1 from public.admin_acces a
-       where a.email = (auth.jwt() ->> 'email')
-         and a.actif
-         and ( a.role = 'admin'
-            or a.role = 'lecture'
-            or coalesce((a.permissions ->> ('read:' || module))::boolean, false) )
+       where a.email = (auth.jwt() ->> 'email') and a.actif = true
+         and ( a.role='admin' or a.role='lecture'
+            or coalesce((a.permissions ->> ('read:'||module))::boolean, false) )
      );
    $$;
    ```
 
-2. **Remplacement progressif, table par table**, de
-   `FOR SELECT USING (is_active_admin())` par
-   `FOR SELECT USING (peut_lire('<module>'))`, en priorité sur les tables
-   sensibles :
+2. **Bascule des politiques SELECT** `is_active_admin()` → `peut_lire('<module>')`
+   (DROP+CREATE atomiques dans la transaction de migration ; noms conservés) :
 
    | Table(s) | Module |
    |---|---|
-   | `depenses_devis`, `depenses_globales` | `finances` (prioritaire) |
-   | `clients`, `sites`, `client_interactions`, `client_statut_historique` | `clients` |
+   | `depenses_devis`, `depenses_globales` | `finances` (permission distincte) |
+   | `clients`, `sites`, `client_interactions`, `client_statut_historique`, `documents` | `clients` |
    | `devis` | `devis` |
    | `contrats` | `contrats` |
-   | `interventions` | `interventions` |
+   | `interventions`, `personnel` | `interventions` |
    | `rapports_visite`, `rapports_intervention`, `fiches_passage`, `certificats` | `rapports` |
 
-   Procéder **une table à la fois**, avec recette authentifiée par profil après
-   chaque bascule : le code applicatif (`lib/permissions.mjs`,
-   `ACTION_CAPACITE`) utilise déjà exactement la même grille `read:<module>`, la
-   RLS ne ferait que la refléter au niveau base.
+   **Écritures NON touchées** (restent `is_admin()`). Politiques espace client
+   (lecture de ses propres données) **non touchées**. `service_role` (BYPASSRLS)
+   inchangé : les API gardent leurs propres gardes serveur.
 
-**Ne pas modifier les politiques RLS existantes sans nécessité démontrée et sans
-validation préalable.** La bascule prioritaire (tables `depenses_*` → module
-`finances`) est le premier incrément recommandé si l'on veut fermer l'écart
-décrit au §3.
+3. **Résiduel assumé** : `stock_produits`, `stock_mouvements` restent en
+   `is_active_admin()` (le stock n'est pas un module de permission fin ; faible
+   sensibilité). À basculer vers un futur module `stock` si besoin.
 
-## 6. Résumé
+## 6. Recette directe (hors mocks)
 
-- Écritures d'un commercial : **bloquées au niveau base** (solide).
-- Lectures d'un commercial : **restreintes par l'API et l'interface**, **pas
-  encore par la RLS**. Un compte actif peut lire directement les tables en
-  `is_active_admin()`, finances comprises.
-- Durcissement : fonction `peut_lire(module)` + bascule table par table,
-  finances en premier. Cadrage et validation requis avant toute application.
+`supabase/rls-test/run.sh` monte un cluster Postgres **jetable** reproduisant la
+sémantique Supabase (rôles `anon`/`authenticated`/`service_role` + `auth.jwt()`
+lisant `request.jwt.claims`) et exécute les politiques en **rôle authenticated
+avec claims JWT** — c.-à-d. comme une requête directe PostgREST. 27 assertions,
+toutes passées : admin/lecture périmètre complet ; `fabrice` lit ses 7 modules
+mais **pas** les finances ; commercial nu = déni ; `finance` (perm distincte) lit
+les dépenses mais pas les clients ; inactif = déni ; anon = déni ; `service_role`
+= bypass ; écritures commerciales INSERT refusées / UPDATE·DELETE 0 ligne ;
+octroi/retrait d'une permission pris en compte **immédiatement**. La migration
+réelle a aussi été appliquée sur un schéma portant les anciennes politiques
+(DROP+CREATE OK, comportement post-migration correct).
+
+## 7. Compatibilité des comptes existants
+
+- **Admin / lecture** : `peut_lire` renvoie vrai → **périmètre inchangé**.
+- **Aude GNANHOUIKPE** et **Christian** (commerciaux historiques) : leur
+  parcours `/admin/prospection` passe **à 100 % par `/api/prospection`
+  (service_role)**, qui **contourne la RLS**. La page prospection ne fait
+  **aucune** lecture directe de table. **Aucune perte d'accès** à leurs données
+  métier, **sans aucune permission à leur accorder**. Leurs écritures prospection
+  restent autorisées (`autoriseEcritureProspection` : commercial sans capacité
+  configurée = prospecteur historique conservé).
+- Avant déploiement, **aucun commercial n'atteint la SPA principale** (tous
+  redirigés) : la bascule RLS ne retire donc d'accès direct à personne.
+- `Christian` : compte toujours actif tant que sa suspension n'est pas autorisée ;
+  non impacté par la RLS (prospection via service_role).
+
+## 8. Résumé
+
+- Écritures d'un commercial : bloquées au niveau base (`is_admin()`) — inchangé.
+- Lectures d'un commercial : **gouvernées par les permissions au niveau base**
+  (`peut_lire`), une fois la migration appliquée. Finances = permission distincte.
+- Résiduel : `stock_*` (faible sensibilité). À appliquer en prod après autorisation.
