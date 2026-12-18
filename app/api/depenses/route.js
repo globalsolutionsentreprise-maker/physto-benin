@@ -24,6 +24,14 @@ function repartitionDepense(body) {
   return { repartition: [], montant: Number(body.montant) || 0, personnel_ids: body.personnel_id ? [body.personnel_id] : [], personnel_id: body.personnel_id || null }
 }
 
+// devis_id référence la table devis (une AFFAIRE). On neutralise toute valeur absente de devis
+// (ex. ancien formulaire envoyant un id de client) pour ne JAMAIS violer la clé étrangère.
+async function devisValide(supabase, devis_id) {
+  if (!devis_id) return null
+  const { data } = await supabase.from("devis").select("id").eq("id", devis_id).maybeSingle()
+  return data ? devis_id : null
+}
+
 // Lectures : commercial habilité (read:depenses) + admin + lecture.
 export async function GET(req) {
   const supabase = sb()
@@ -73,7 +81,7 @@ export async function POST(req) {
       montant: rep.montant,
       date: body.date || null,
       personnel_id: rep.personnel_id, personnel_ids: rep.personnel_ids, repartition: rep.repartition,
-      devis_id: body.devis_id || null,
+      devis_id: await devisValide(supabase, body.devis_id),
       fournisseur: body.fournisseur || null,
       justificatif_path: body.justificatif_path || null,
       statut: soumettre ? "soumise" : "brouillon",
@@ -100,7 +108,7 @@ export async function POST(req) {
       montant: repU.montant,
       date: body.date || null,
       personnel_id: repU.personnel_id, personnel_ids: repU.personnel_ids, repartition: repU.repartition,
-      devis_id: body.devis_id || null,
+      devis_id: await devisValide(supabase, body.devis_id),
       fournisseur: body.fournisseur || null,
       ...(body.justificatif_path !== undefined ? { justificatif_path: body.justificatif_path || null } : {}),
       statut: soumettre ? "soumise" : "brouillon",
