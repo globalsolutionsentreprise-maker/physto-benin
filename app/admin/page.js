@@ -6006,8 +6006,8 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite, vuesAutorise
     var lblS = { display: "block", fontSize: "11px", fontWeight: "600", color: "#666", marginBottom: "5px" }
     var setF = function(k, v) { setSoumForm(function(p) { return Object.assign({}, p, (function(){ var o={}; o[k]=v; return o })()) }) }
     var list = mesDepenses || []
-    var isPrest = soumForm.categorie_soumission === "personnel"
-    var rep = soumForm.repartition || []
+    var isPrest = !!(soumForm && soumForm.categorie_soumission === "personnel")
+    var rep = (soumForm && soumForm.repartition) || []
     var repTotal = rep.reduce(function(s, x){ return s + (parseFloat(x.montant) || 0) }, 0)
     var pill = function(sel){ return { padding: "7px 12px", borderRadius: "18px", border: "1px solid " + (sel ? "#1a6b38" : "#d8d5cc"), background: sel ? "#f0f8f3" : "#fff", color: sel ? "#0a2e1a" : "#555", fontSize: "12px", fontWeight: sel ? "700" : "500", cursor: "pointer", fontFamily: "inherit" } }
     var setRep = function(fn){ setSoumForm(function(p){ var r = (p.repartition || []).slice().map(function(x){ return Object.assign({}, x) }); r = fn(r) || r; var t = r.reduce(function(s, x){ return s + (parseFloat(x.montant) || 0) }, 0); return Object.assign({}, p, { repartition: r, montant: String(t) }) }) }
