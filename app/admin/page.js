@@ -6264,7 +6264,7 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite, vuesAutorise
   }
   function renderOnglets() {
     var docsEnAttente = certsList.filter(function(c) { return !c.envoye }).length + fichesList.filter(function(f) { return !f.envoye }).length
-    return React.createElement("div", { style: { display: "flex", gap: "4px", marginBottom: "24px", borderBottom: "2px solid #e8e6e0", paddingBottom: "0" } },
+    return React.createElement("div", { style: { display: "flex", flexWrap: "wrap", rowGap: "4px", gap: "4px", marginBottom: "24px", borderBottom: "2px solid #e8e6e0", paddingBottom: "0" } },
       [["centre", "✅ À faire"], ["prospection", "🎯 Prospection"], ["execution", "🔧 Exécution"], ["clients", "Clients"], ["portefeuille", "📈 Portefeuille"], ["contrats", "Contrats"], ["devis", "Devis"], ["analyse", "Analyse"], ["documents", "Documents"], ["appatage", "📦 Boîtes d'appâtage"], ["mes-depenses", "🧾 Mes dépenses"], ["depenses-validation", depValiderCount > 0 ? "✅ Dépenses à valider (" + depValiderCount + ")" : "✅ Dépenses à valider"], ["finances", "Finances"]].filter(function(t) {
         if (t[0] === "depenses-validation") return canWrite !== false   // DG uniquement
         return vueAutorisee(t[0])
