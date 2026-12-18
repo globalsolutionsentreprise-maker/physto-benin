@@ -66,6 +66,12 @@ export default function Admin() {
   const [mdp, setMdp] = useState("")
   const [erreurMdp, setErreurMdp] = useState(false)
   const [setupMode, setSetupMode] = useState(false)
+  const [isMobile, setIsMobile] = useState(false)
+  useEffect(function() {
+    function _chk() { setIsMobile(typeof window !== "undefined" && window.innerWidth < 768) }
+    _chk(); window.addEventListener("resize", _chk)
+    return function() { window.removeEventListener("resize", _chk) }
+  }, [])
   const [setupNom, setSetupNom] = useState("")
   const [currentUser, setCurrentUser] = useState(null)
   const [adminUsers, setAdminUsers] = useState([])
@@ -847,7 +853,7 @@ export default function Admin() {
     <main style={{ minHeight: "100vh", backgroundColor: "#f5f5f5" }}>
       {stockModal ? renderStockModal() : null}
 
-      <div style={{ backgroundColor: "#0a2e1a", padding: "14px 32px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+      <div style={{ backgroundColor: "#0a2e1a", padding: isMobile ? "12px 14px" : "14px 32px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
           <img src="/logo-gse.png" alt="Logo" className="logo-anime" style={{ width: "36px", height: "36px", objectFit: "contain", borderRadius: "6px" }} />
           <div>
@@ -857,7 +863,7 @@ export default function Admin() {
             </div>
           </div>
         </div>
-        <div style={{ display: "flex", gap: "16px", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: "16px", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
           {message && <span style={{ fontSize: "12px", color: "#4ade80", fontWeight: "600", backgroundColor: "rgba(74,222,128,0.1)", padding: "6px 12px", borderRadius: "5px" }}>{message}</span>}
           {erreurDB && <span style={{ fontSize: "11px", color: "#fca5a5", maxWidth: "300px" }}>{erreurDB}</span>}
           {currentUser && <span style={{ fontSize: "12px", color: "rgba(255,255,255,0.7)", backgroundColor: "rgba(255,255,255,0.1)", padding: "4px 10px", borderRadius: "20px" }}>👤 {currentUser.nom} {currentUser.role === "lecture" ? "· lecture" : ""}</span>}
@@ -867,10 +873,10 @@ export default function Admin() {
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "220px 1fr", minHeight: "calc(100vh - 64px)" }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "220px 1fr", minHeight: "calc(100vh - 64px)" }}>
 
-        <div style={{ backgroundColor: "#fff", borderRight: "1px solid #f0f0f0", padding: "20px 0" }}>
-          {menuGroupesVisible.map(function(groupe) {
+        <div style={isMobile ? { backgroundColor: "#fff", borderBottom: "1px solid #f0f0f0", padding: "8px 10px", display: "flex", gap: "6px", overflowX: "auto", WebkitOverflowScrolling: "touch" } : { backgroundColor: "#fff", borderRight: "1px solid #f0f0f0", padding: "20px 0" }}>
+          {isMobile ? menuGroupesVisible.reduce(function(a, g) { return a.concat(g.items) }, []).map(function(item) { return React.createElement("button", { key: item.id, onClick: function() { setOnglet(item.id) }, style: { flex: "0 0 auto", padding: "8px 13px", fontSize: "12px", fontWeight: onglet === item.id ? "700" : "500", color: onglet === item.id ? "#0a2e1a" : "#555", backgroundColor: onglet === item.id ? "#f0f8f3" : "#f6f5f2", border: "1px solid " + (onglet === item.id ? "#1a6b38" : "#e8e6e0"), borderRadius: "20px", cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" } }, item.label) }) : menuGroupesVisible.map(function(groupe) {
             var actifDansGroupe = groupe.items.some(function(i) { return i.id === onglet })
             // Rubrique pliable : ouverte si l'utilisateur l'a dépliée OU si l'onglet
             // actif en fait partie (on ne la referme pas sous les pieds de l'utilisateur).
@@ -897,7 +903,7 @@ export default function Admin() {
           })}
         </div>
 
-        <div style={{ padding: "32px", overflowY: "auto" }}>
+        <div style={{ padding: isMobile ? "16px 12px" : "32px", overflowY: "auto", minWidth: 0 }}>
 
           {currentUser && currentUser.role !== "admin" && (
             <div style={{ backgroundColor: "#fff7ed", border: "1px solid #fed7aa", color: "#9a3412", borderRadius: "8px", padding: "12px 16px", marginBottom: "20px", fontSize: "13px", fontWeight: "600" }}>
