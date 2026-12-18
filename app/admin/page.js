@@ -1763,7 +1763,7 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite, vuesAutorise
   const [mesDepenses, setMesDepenses] = React.useState(null)
   const [depValider, setDepValider] = React.useState(null)
   const [depValiderCount, setDepValiderCount] = React.useState(0)
-  const DEP_SOUM_VIDE = { categorie_soumission: "intervention", categorie: "transport", libelle: "", montant: "", date: new Date().toISOString().slice(0, 10), personnel_id: "", devis_id: "", fournisseur: "", justificatif_path: "" }
+  const DEP_SOUM_VIDE = { categorie_soumission: "intervention", categorie: "transport", libelle: "", montant: "", date: new Date().toISOString().slice(0, 10), personnel_id: "", personnel_ids: [], devis_id: "", fournisseur: "", justificatif_path: "" }
   const [soumForm, setSoumForm] = React.useState(null)       // null = fermé ; objet = formulaire ouvert
   const [soumBusy, setSoumBusy] = React.useState(false)
   const [soumMsg, setSoumMsg] = React.useState("")
@@ -6026,8 +6026,11 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite, vuesAutorise
           e("div", null, e("label", { style: lblS }, "Date"), e("input", { type: "date", value: soumForm.date, onChange: function(ev){ setF("date", ev.target.value) }, style: inpS }))
         ),
         e("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "12px" } },
-          e("div", null, e("label", { style: lblS }, "Technicien concerné (optionnel)"),
-            e("select", { value: soumForm.personnel_id, onChange: function(ev){ setF("personnel_id", ev.target.value) }, style: inpS }, e("option", { value: "" }, "· Aucun ·"), personnelAdmin.map(function(m){ return e("option", { key: m.id, value: m.id }, m.nom) }))),
+          e("div", null, e("label", { style: lblS }, "Technicien(s) concerné(s) (optionnel · plusieurs possibles)"),
+            e("div", { style: { display: "flex", flexWrap: "wrap", gap: "6px" } },
+              (personnelAdmin || []).length === 0 ? e("span", { style: { fontSize: "12px", color: "#999" } }, "Aucun technicien au référentiel.") : null,
+              personnelAdmin.map(function(m){ var sel = (soumForm.personnel_ids || []).indexOf(m.id) >= 0; return e("button", { type: "button", key: m.id, onClick: function(){ setSoumForm(function(p){ var ids = (p.personnel_ids || []).slice(); var i = ids.indexOf(m.id); if (i >= 0) ids.splice(i, 1); else ids.push(m.id); return Object.assign({}, p, { personnel_ids: ids }) }) }, style: { padding: "7px 12px", borderRadius: "18px", border: "1px solid " + (sel ? "#1a6b38" : "#d8d5cc"), background: sel ? "#f0f8f3" : "#fff", color: sel ? "#0a2e1a" : "#555", fontSize: "12px", fontWeight: sel ? "700" : "500", cursor: "pointer", fontFamily: "inherit" } }, (sel ? "✓ " : "") + m.nom) })),
+            (soumForm.personnel_ids || []).length >= 2 ? e("div", { style: { fontSize: "11px", color: "#1a6b38", marginTop: "6px" } }, "Montant réparti à parts égales entre les " + soumForm.personnel_ids.length + " techniciens.") : null),
           e("div", null, e("label", { style: lblS }, "Fournisseur (optionnel)"), e("input", { type: "text", value: soumForm.fournisseur, onChange: function(ev){ setF("fournisseur", ev.target.value) }, style: inpS }))
         ),
         e("div", { style: { marginBottom: "14px" } }, e("label", { style: lblS }, "Affaire liée (optionnel)"),

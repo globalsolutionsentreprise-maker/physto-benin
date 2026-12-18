@@ -8,7 +8,13 @@ export const dynamic = "force-dynamic"
 function sb() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
 }
-const SEL = "id, categorie_soumission, categorie, libelle, montant, date, personnel_id, devis_id, fournisseur, justificatif_path, statut, soumis_par, soumis_at, decideur, decide_at, motif, depense_table, depense_id, created_at, updated_at"
+const SEL = "id, categorie_soumission, categorie, libelle, montant, date, personnel_id, personnel_ids, devis_id, fournisseur, justificatif_path, statut, soumis_par, soumis_at, decideur, decide_at, motif, depense_table, depense_id, created_at, updated_at"
+
+// Normalise la liste des techniciens concernés (multi) ; personnel_id (single) gardé pour compat.
+function techniciens(body) {
+  const pids = Array.isArray(body.personnel_ids) ? body.personnel_ids.filter(Boolean) : []
+  return { personnel_ids: pids, personnel_id: pids.length === 1 ? pids[0] : (pids.length === 0 ? (body.personnel_id || null) : null) }
+}
 
 // Lectures : commercial habilité (read:depenses) + admin + lecture.
 export async function GET(req) {
@@ -58,7 +64,7 @@ export async function POST(req) {
       libelle: body.libelle || null,
       montant,
       date: body.date || null,
-      personnel_id: body.personnel_id || null,
+      ...techniciens(body),
       devis_id: body.devis_id || null,
       fournisseur: body.fournisseur || null,
       justificatif_path: body.justificatif_path || null,
@@ -84,7 +90,7 @@ export async function POST(req) {
       libelle: body.libelle || null,
       montant: Number(body.montant) || 0,
       date: body.date || null,
-      personnel_id: body.personnel_id || null,
+      ...techniciens(body),
       devis_id: body.devis_id || null,
       fournisseur: body.fournisseur || null,
       ...(body.justificatif_path !== undefined ? { justificatif_path: body.justificatif_path || null } : {}),
