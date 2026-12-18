@@ -6006,6 +6006,13 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite, vuesAutorise
     var lblS = { display: "block", fontSize: "11px", fontWeight: "600", color: "#666", marginBottom: "5px" }
     var setF = function(k, v) { setSoumForm(function(p) { return Object.assign({}, p, (function(){ var o={}; o[k]=v; return o })()) }) }
     var list = mesDepenses || []
+    var isPrest = soumForm.categorie_soumission === "personnel"
+    var rep = soumForm.repartition || []
+    var repTotal = rep.reduce(function(s, x){ return s + (parseFloat(x.montant) || 0) }, 0)
+    var pill = function(sel){ return { padding: "7px 12px", borderRadius: "18px", border: "1px solid " + (sel ? "#1a6b38" : "#d8d5cc"), background: sel ? "#f0f8f3" : "#fff", color: sel ? "#0a2e1a" : "#555", fontSize: "12px", fontWeight: sel ? "700" : "500", cursor: "pointer", fontFamily: "inherit" } }
+    var setRep = function(fn){ setSoumForm(function(p){ var r = (p.repartition || []).slice().map(function(x){ return Object.assign({}, x) }); r = fn(r) || r; var t = r.reduce(function(s, x){ return s + (parseFloat(x.montant) || 0) }, 0); return Object.assign({}, p, { repartition: r, montant: String(t) }) }) }
+    var toggleTech = function(id){ setRep(function(r){ var i = r.findIndex(function(x){ return x.personnel_id === id }); if (i >= 0) r.splice(i, 1); else r.push({ personnel_id: id, montant: "" }); return r }) }
+    var setTechMontant = function(id, v){ setRep(function(r){ var en = r.find(function(x){ return x.personnel_id === id }); if (en) en.montant = v; return r }) }
     return e("div", null,
       e("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" } },
         e("h3", { style: { margin: 0, fontSize: "18px", fontWeight: "700", color: "#111" } }, "🧾 Mes dépenses"),
@@ -6015,24 +6022,36 @@ function SectionClientsDevis({ db, agrement, vueInitiale, canWrite, vuesAutorise
       soumForm ? e("div", { style: { background: "#fafaf8", border: "2px solid #0a2e1a", borderRadius: "10px", padding: "18px", marginBottom: "20px" } },
         e("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "12px" } },
           e("div", null, e("label", { style: lblS }, "Catégorie de dépense"),
-            e("select", { value: soumForm.categorie_soumission, onChange: function(ev){ var v = ev.target.value; var nat = { personnel: "prestataire", produits: "produits", intervention: "transport" }[v] || "autre"; setSoumForm(function(p){ return Object.assign({}, p, { categorie_soumission: v, categorie: nat }) }) }, style: inpS }, CATEGORIES_SOUMISSION.map(function(c){ return e("option", { key: c.cle, value: c.cle }, c.label) }))),
+            e("select", { value: soumForm.categorie_soumission, onChange: function(ev){ var v = ev.target.value; var nat = { personnel: "prestataire", produits: "produits", intervention: "transport" }[v] || "autre"; setSoumForm(function(p){ return Object.assign({}, p, { categorie_soumission: v, categorie: nat, repartition: [], personnel_ids: [], personnel_id: "", montant: "" }) }) }, style: inpS }, CATEGORIES_SOUMISSION.map(function(c){ return e("option", { key: c.cle, value: c.cle }, c.label) }))),
           e("div", null, e("label", { style: lblS }, "Nature (comptable)"),
             e("select", { value: soumForm.categorie, onChange: function(ev){ setF("categorie", ev.target.value) }, style: inpS }, DEP_CATS.map(function(c){ return e("option", { key: c.key, value: c.key }, c.label) })))
         ),
         e("div", { style: { marginBottom: "12px" } }, e("label", { style: lblS }, "Libellé"),
           e("input", { type: "text", value: soumForm.libelle, placeholder: "Ex: Carburant Cotonou, Perméthrine 5L, prime terrain…", onChange: function(ev){ setF("libelle", ev.target.value) }, style: inpS })),
-        e("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "12px" } },
-          e("div", null, e("label", { style: lblS }, "Montant (FCFA)"), e("input", { type: "number", min: "0", value: soumForm.montant, onChange: function(ev){ setF("montant", ev.target.value) }, style: inpS })),
-          e("div", null, e("label", { style: lblS }, "Date"), e("input", { type: "date", value: soumForm.date, onChange: function(ev){ setF("date", ev.target.value) }, style: inpS }))
-        ),
-        e("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "12px" } },
-          e("div", null, e("label", { style: lblS }, "Technicien(s) concerné(s) (optionnel · plusieurs possibles)"),
-            e("div", { style: { display: "flex", flexWrap: "wrap", gap: "6px" } },
-              (personnelAdmin || []).length === 0 ? e("span", { style: { fontSize: "12px", color: "#999" } }, "Aucun technicien au référentiel.") : null,
-              personnelAdmin.map(function(m){ var sel = (soumForm.personnel_ids || []).indexOf(m.id) >= 0; return e("button", { type: "button", key: m.id, onClick: function(){ setSoumForm(function(p){ var ids = (p.personnel_ids || []).slice(); var i = ids.indexOf(m.id); if (i >= 0) ids.splice(i, 1); else ids.push(m.id); return Object.assign({}, p, { personnel_ids: ids }) }) }, style: { padding: "7px 12px", borderRadius: "18px", border: "1px solid " + (sel ? "#1a6b38" : "#d8d5cc"), background: sel ? "#f0f8f3" : "#fff", color: sel ? "#0a2e1a" : "#555", fontSize: "12px", fontWeight: sel ? "700" : "500", cursor: "pointer", fontFamily: "inherit" } }, (sel ? "✓ " : "") + m.nom) })),
-            (soumForm.personnel_ids || []).length >= 2 ? e("div", { style: { fontSize: "11px", color: "#1a6b38", marginTop: "6px" } }, "Montant réparti à parts égales entre les " + soumForm.personnel_ids.length + " techniciens.") : null),
-          e("div", null, e("label", { style: lblS }, "Fournisseur (optionnel)"), e("input", { type: "text", value: soumForm.fournisseur, onChange: function(ev){ setF("fournisseur", ev.target.value) }, style: inpS }))
-        ),
+        isPrest
+          ? e("div", { style: { marginBottom: "12px" } }, e("label", { style: lblS }, "Date"), e("input", { type: "date", value: soumForm.date, onChange: function(ev){ setF("date", ev.target.value) }, style: inpS }))
+          : e("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "12px" } },
+              e("div", null, e("label", { style: lblS }, "Montant (FCFA)"), e("input", { type: "number", min: "0", value: soumForm.montant, onChange: function(ev){ setF("montant", ev.target.value) }, style: inpS })),
+              e("div", null, e("label", { style: lblS }, "Date"), e("input", { type: "date", value: soumForm.date, onChange: function(ev){ setF("date", ev.target.value) }, style: inpS }))
+            ),
+        isPrest
+          ? e("div", { style: { marginBottom: "12px", background: "#f9f8f5", border: "1px solid #e8e6e0", borderRadius: "8px", padding: "12px" } },
+              e("label", { style: lblS }, "Prestataires concernés — un montant par technicien"),
+              e("div", { style: { display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: rep.length ? "10px" : "0" } },
+                (personnelAdmin || []).length === 0 ? e("span", { style: { fontSize: "12px", color: "#999" } }, "Aucun technicien au référentiel.") : null,
+                personnelAdmin.map(function(m){ var sel = rep.some(function(x){ return x.personnel_id === m.id }); return e("button", { type: "button", key: m.id, onClick: function(){ toggleTech(m.id) }, style: pill(sel) }, (sel ? "✓ " : "") + m.nom) })),
+              rep.length ? e("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } },
+                rep.map(function(entry){ var m = (personnelAdmin || []).find(function(p){ return p.id === entry.personnel_id }); return e("div", { key: entry.personnel_id, style: { display: "flex", alignItems: "center", gap: "8px" } },
+                  e("span", { style: { flex: "1", fontSize: "12px", color: "#444" } }, m ? m.nom : entry.personnel_id),
+                  e("input", { type: "number", min: "0", placeholder: "Montant", value: entry.montant, onChange: function(ev){ setTechMontant(entry.personnel_id, ev.target.value) }, style: Object.assign({}, inpS, { maxWidth: "150px" }) }),
+                  e("span", { style: { fontSize: "11px", color: "#999" } }, "FCFA")) })) : null,
+              rep.length ? e("div", { style: { fontSize: "12px", fontWeight: "700", color: "#0a2e1a", marginTop: "8px", textAlign: "right" } }, "Total : " + repTotal.toLocaleString("fr-FR") + " FCFA") : null)
+          : e("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "12px" } },
+              e("div", null, e("label", { style: lblS }, "Technicien concerné (optionnel)"),
+                e("select", { value: soumForm.personnel_id || "", onChange: function(ev){ setF("personnel_id", ev.target.value) }, style: inpS }, e("option", { value: "" }, "· Aucun ·"), personnelAdmin.map(function(m){ return e("option", { key: m.id, value: m.id }, m.nom) }))),
+              e("div", null, e("label", { style: lblS }, "Fournisseur (optionnel)"), e("input", { type: "text", value: soumForm.fournisseur, onChange: function(ev){ setF("fournisseur", ev.target.value) }, style: inpS }))
+            ),
+        isPrest ? e("div", { style: { marginBottom: "12px" } }, e("label", { style: lblS }, "Fournisseur (optionnel)"), e("input", { type: "text", value: soumForm.fournisseur, onChange: function(ev){ setF("fournisseur", ev.target.value) }, style: inpS })) : null,
         e("div", { style: { marginBottom: "14px" } }, e("label", { style: lblS }, "Affaire liée (optionnel)"),
           e("select", { value: soumForm.devis_id, onChange: function(ev){ setF("devis_id", ev.target.value) }, style: inpS }, e("option", { value: "" }, "· Dépense générale ·"), (clients || []).map(function(c){ return e("option", { key: c.id, value: c.id }, c.nom || c.entreprise || "Client") }))),
         e("div", { style: { marginBottom: "12px" } }, e("label", { style: lblS }, "Justificatif (optionnel · image ou PDF)"),

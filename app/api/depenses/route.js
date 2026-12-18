@@ -8,12 +8,20 @@ export const dynamic = "force-dynamic"
 function sb() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
 }
-const SEL = "id, categorie_soumission, categorie, libelle, montant, date, personnel_id, personnel_ids, devis_id, fournisseur, justificatif_path, statut, soumis_par, soumis_at, decideur, decide_at, motif, depense_table, depense_id, created_at, updated_at"
+const SEL = "id, categorie_soumission, categorie, libelle, montant, date, personnel_id, personnel_ids, repartition, devis_id, fournisseur, justificatif_path, statut, soumis_par, soumis_at, decideur, decide_at, motif, depense_table, depense_id, created_at, updated_at"
 
-// Normalise la liste des techniciens concernés (multi) ; personnel_id (single) gardé pour compat.
-function techniciens(body) {
-  const pids = Array.isArray(body.personnel_ids) ? body.personnel_ids.filter(Boolean) : []
-  return { personnel_ids: pids, personnel_id: pids.length === 1 ? pids[0] : (pids.length === 0 ? (body.personnel_id || null) : null) }
+// Techniciens + montant. PRESTATIONS : répartition [{personnel_id, montant}] (un montant DIFFÉRENT
+// par technicien) → montant total = somme, une ligne comptable par technicien à la validation.
+// AUTRES catégories (produits, transport, autre) : montant unique + 1 technicien concerné optionnel,
+// AUCUNE répartition. personnel_id/personnel_ids gardés pour l'affichage et les coûts par technicien.
+function repartitionDepense(body) {
+  const rep = Array.isArray(body.repartition)
+    ? body.repartition.map((e) => ({ personnel_id: e.personnel_id, montant: Number(e.montant) || 0 })).filter((e) => e.personnel_id)
+    : []
+  if (rep.length) {
+    return { repartition: rep, montant: rep.reduce((s, e) => s + e.montant, 0), personnel_ids: rep.map((e) => e.personnel_id), personnel_id: rep.length === 1 ? rep[0].personnel_id : null }
+  }
+  return { repartition: [], montant: Number(body.montant) || 0, personnel_ids: body.personnel_id ? [body.personnel_id] : [], personnel_id: body.personnel_id || null }
 }
 
 // Lectures : commercial habilité (read:depenses) + admin + lecture.
@@ -55,16 +63,16 @@ export async function POST(req) {
   if (action === "submit_depense") {
     if (!autoriseAction(user, "submit_depense", false)) return Response.json({ error: "Droits insuffisants." }, { status: 403 })
     if (!categorieSoumissionValide(body.categorie_soumission)) return Response.json({ error: "Catégorie de soumission invalide." }, { status: 400 })
-    const montant = Number(body.montant) || 0
-    if (montant <= 0 && body.statut !== "brouillon") return Response.json({ error: "Montant requis pour soumettre." }, { status: 400 })
+    const rep = repartitionDepense(body)
+    if (rep.montant <= 0 && body.statut !== "brouillon") return Response.json({ error: "Montant requis pour soumettre." }, { status: 400 })
     const soumettre = body.statut !== "brouillon"   // défaut : soumise
     const row = {
       categorie_soumission: body.categorie_soumission,
       categorie: body.categorie || "autre",
       libelle: body.libelle || null,
-      montant,
+      montant: rep.montant,
       date: body.date || null,
-      ...techniciens(body),
+      personnel_id: rep.personnel_id, personnel_ids: rep.personnel_ids, repartition: rep.repartition,
       devis_id: body.devis_id || null,
       fournisseur: body.fournisseur || null,
       justificatif_path: body.justificatif_path || null,
@@ -85,12 +93,13 @@ export async function POST(req) {
     if (cur.soumis_par !== user.email) return Response.json({ error: "Dépense d'un autre utilisateur." }, { status: 403 })
     if (!editableParSoumetteur(cur.statut)) return Response.json({ error: "Dépense non modifiable (soumise ou déjà décidée)." }, { status: 409 })
     const soumettre = body.statut !== "brouillon"
+    const repU = repartitionDepense(body)
     const patch = {
       categorie: body.categorie || "autre",
       libelle: body.libelle || null,
-      montant: Number(body.montant) || 0,
+      montant: repU.montant,
       date: body.date || null,
-      ...techniciens(body),
+      personnel_id: repU.personnel_id, personnel_ids: repU.personnel_ids, repartition: repU.repartition,
       devis_id: body.devis_id || null,
       fournisseur: body.fournisseur || null,
       ...(body.justificatif_path !== undefined ? { justificatif_path: body.justificatif_path || null } : {}),
